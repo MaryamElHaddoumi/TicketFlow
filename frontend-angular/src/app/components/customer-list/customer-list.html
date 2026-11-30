@@ -1,0 +1,108 @@
+<div class="container">
+
+  <div class="header">
+
+    <div>
+      <h1>Gestion des clients</h1>
+      <p>TicketFlow — Customer Management</p>
+    </div>
+
+    <button
+      class="add-btn"
+      routerLink="/customers/add">
+      + Ajouter un client
+    </button>
+
+  </div>
+
+  <div class="statistics">
+    <span>Total des clients</span>
+    <h2>{{ customers().length }}</h2>
+  </div>
+
+  @if (successMessage()) {
+    <div class="success-message">
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="error-message">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="table-card">
+
+    <div class="table-header">
+
+      <h2>Liste des clients</h2>
+
+      <input
+        type="text"
+        placeholder="Rechercher un client..."
+        [(ngModel)]="searchTerm"
+      >
+
+    </div>
+
+    <table>
+
+      <thead>
+      <tr>
+        <th>ID</th>
+        <th>Prénom</th>
+        <th>Nom</th>
+        <th>Email</th>
+        <th>Téléphone</th>
+        <th>Actions</th>
+      </tr>
+      </thead>
+
+      <tbody>
+
+        @for (customer of filteredCustomers; track customer.id) {
+
+          <tr>
+            <td>{{ customer.id }}</td>
+            <td>{{ customer.firstName }}</td>
+            <td>{{ customer.lastName }}</td>
+            <td>{{ customer.email }}</td>
+            <td>{{ customer.phone }}</td>
+
+            <td>
+              <div class="actions">
+
+                <button
+                  class="edit-btn"
+                  [routerLink]="['/customers/edit', customer.id]">
+                  Modifier
+                </button>
+
+                <button
+                  class="delete-btn"
+                  (click)="deleteCustomer(customer.id)">
+                  Supprimer
+                </button>
+
+              </div>
+            </td>
+          </tr>
+
+        } @empty {
+
+          <tr>
+            <td colspan="6" class="empty">
+              Aucun client trouvé.
+            </td>
+          </tr>
+
+        }
+
+      </tbody>
+
+    </table>
+
+  </div>
+
+</div>
