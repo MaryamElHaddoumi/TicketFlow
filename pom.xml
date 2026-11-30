@@ -32,6 +32,7 @@
         <module>services/api-gateway/api-gateway</module>
         <module>services/event-service</module>
         <module>services/booking-service</module>
+        <module>services/payment-service</module>
     </modules>
 
     <dependencyManagement>

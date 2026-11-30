@@ -4,13 +4,19 @@ server:
 spring:
   application:
     name: api-gateway
+
   cloud:
     gateway:
       server:
         webflux:
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+
           routes:
             - id: customer-service
-              uri: http://localhost:8081
+              uri: lb://customer-service
               predicates:
                 - Path=/api/customers/**
               filters:
