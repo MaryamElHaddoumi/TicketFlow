@@ -4,6 +4,11 @@ import com.ticketflow.payment_service.dto.PaymentRequest;
 import com.ticketflow.payment_service.dto.PaymentResponse;
 import com.ticketflow.payment_service.service.PaymentService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -15,11 +20,28 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/payments")
 @RequiredArgsConstructor
+@Tag(
+        name = "Payments",
+        description = "Payment and refund management"
+)
 public class PaymentController {
 
     private final PaymentService paymentService;
 
-    // Effectuer un paiement
+    @Operation(
+            summary = "Process a payment",
+            description = "Simulate a payment with idempotency protection"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200",
+                    description = "Payment processed"),
+            @ApiResponse(responseCode = "400",
+                    description = "Invalid payment request"),
+            @ApiResponse(responseCode = "409",
+                    description = "Duplicate payment"),
+            @ApiResponse(responseCode = "503",
+                    description = "Payment service unavailable")
+    })
     @PostMapping
     public ResponseEntity<PaymentResponse> processPayment(
             @Valid @RequestBody PaymentRequest request) {
@@ -28,7 +50,13 @@ public class PaymentController {
                 paymentService.processPayment(request));
     }
 
-    // Consulter un paiement
+    @Operation(summary = "Get payment by ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200",
+                    description = "Payment found"),
+            @ApiResponse(responseCode = "404",
+                    description = "Payment not found")
+    })
     @GetMapping("/{id}")
     public ResponseEntity<PaymentResponse> getPaymentById(
             @PathVariable Long id) {
@@ -37,7 +65,7 @@ public class PaymentController {
                 paymentService.getPaymentById(id));
     }
 
-    // Historique des paiements
+    @Operation(summary = "Get all payments")
     @GetMapping
     public ResponseEntity<List<PaymentResponse>> getAllPayments() {
 
@@ -45,7 +73,7 @@ public class PaymentController {
                 paymentService.getAllPayments());
     }
 
-    // Paiements associés à une réservation
+    @Operation(summary = "Get payments by booking ID")
     @GetMapping("/booking/{bookingId}")
     public ResponseEntity<List<PaymentResponse>> getPaymentsByBookingId(
             @PathVariable Long bookingId) {
@@ -54,7 +82,18 @@ public class PaymentController {
                 paymentService.getPaymentsByBookingId(bookingId));
     }
 
-    // Rembourser un paiement
+    @Operation(
+            summary = "Refund a payment",
+            description = "Refund a successful payment"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200",
+                    description = "Payment refunded"),
+            @ApiResponse(responseCode = "400",
+                    description = "Refund not allowed"),
+            @ApiResponse(responseCode = "404",
+                    description = "Payment not found")
+    })
     @PostMapping("/{id}/refund")
     public ResponseEntity<PaymentResponse> refundPayment(
             @PathVariable Long id) {
