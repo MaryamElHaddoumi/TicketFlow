@@ -1,3 +1,4 @@
+
 server:
   port: 8080
 
@@ -15,12 +16,25 @@ spring:
               lower-case-service-id: true
 
           routes:
+            # Customer Service
             - id: customer-service
               uri: lb://customer-service
               predicates:
                 - Path=/api/customers/**
               filters:
                 - AddResponseHeader=X-Served-By, api-gateway
+
+            # Booking Service
+            - id: booking-service
+              uri: lb://booking-service
+              predicates:
+                - Path=/api/bookings/**
+
+            # Payment Service
+            - id: payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/payments,/api/payments/**
 
 eureka:
   client:
