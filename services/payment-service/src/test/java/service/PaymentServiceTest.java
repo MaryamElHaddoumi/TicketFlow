@@ -1,3 +1,4 @@
+
 package service;
 
 import com.ticketflow.payment_service.dto.PaymentRequest;
@@ -7,8 +8,12 @@ import com.ticketflow.payment_service.enums.PaymentStatus;
 import com.ticketflow.payment_service.enums.SimulationResult;
 import com.ticketflow.payment_service.exception.*;
 import com.ticketflow.payment_service.repository.PaymentRepository;
-
 import com.ticketflow.payment_service.service.PaymentService;
+import com.ticketflow.payment_service.service.BookingValidationService;
+import com.ticketflow.payment_service.kafka.PaymentEvent;
+
+import org.springframework.context.ApplicationEventPublisher;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +35,12 @@ class PaymentServiceTest {
     @Mock
     private PaymentRepository paymentRepository;
 
+    @Mock
+    private BookingValidationService bookingValidationService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private PaymentService paymentService;
 
@@ -50,7 +61,7 @@ class PaymentServiceTest {
     // Simuler l'enregistrement en base
     private void mockSave() {
 
-        when(paymentRepository.save(any(Payment.class)))
+        when(paymentRepository.saveAndFlush(any(Payment.class)))
                 .thenAnswer(invocation -> {
 
                     Payment payment = invocation.getArgument(0);
@@ -81,8 +92,14 @@ class PaymentServiceTest {
 
         assertNotNull(response.getTransactionReference());
 
+        verify(bookingValidationService, times(1))
+                .validateBooking(request);
+
         verify(paymentRepository, times(1))
-                .save(any(Payment.class));
+                .saveAndFlush(any(Payment.class));
+
+        verify(eventPublisher, times(1))
+                .publishEvent(any(PaymentEvent.class));
     }
 
     // 2. Paiement refusé
@@ -98,6 +115,12 @@ class PaymentServiceTest {
 
         assertEquals(PaymentStatus.FAILED,
                 response.getStatus());
+
+        verify(paymentRepository, times(1))
+                .saveAndFlush(any(Payment.class));
+
+        verify(eventPublisher, times(1))
+                .publishEvent(any(PaymentEvent.class));
     }
 
     // 3. Paiement en attente
@@ -113,6 +136,12 @@ class PaymentServiceTest {
 
         assertEquals(PaymentStatus.PENDING,
                 response.getStatus());
+
+        verify(paymentRepository, times(1))
+                .saveAndFlush(any(Payment.class));
+
+        verify(eventPublisher, times(1))
+                .publishEvent(any(PaymentEvent.class));
     }
 
     // 4. Système indisponible
@@ -128,7 +157,9 @@ class PaymentServiceTest {
         );
 
         verify(paymentRepository, never())
-                .save(any(Payment.class));
+                .saveAndFlush(any(Payment.class));
+
+        verifyNoInteractions(eventPublisher);
     }
 
     // 5. Montant négatif
@@ -143,6 +174,7 @@ class PaymentServiceTest {
         );
 
         verifyNoInteractions(paymentRepository);
+        verifyNoInteractions(eventPublisher);
     }
 
     // 6. Montant égal à zéro
@@ -157,6 +189,7 @@ class PaymentServiceTest {
         );
 
         verifyNoInteractions(paymentRepository);
+        verifyNoInteractions(eventPublisher);
     }
 
     // 7. Idempotence
@@ -185,8 +218,14 @@ class PaymentServiceTest {
         assertEquals("TX-123",
                 response.getTransactionReference());
 
+        assertEquals(PaymentStatus.SUCCESS,
+                response.getStatus());
+
         verify(paymentRepository, never())
-                .save(any(Payment.class));
+                .saveAndFlush(any(Payment.class));
+
+        verifyNoInteractions(bookingValidationService);
+        verifyNoInteractions(eventPublisher);
     }
 
     // 8. Double paiement
@@ -203,7 +242,9 @@ class PaymentServiceTest {
         );
 
         verify(paymentRepository, never())
-                .save(any(Payment.class));
+                .saveAndFlush(any(Payment.class));
+
+        verifyNoInteractions(eventPublisher);
     }
 
     // 9. Remboursement réussi
@@ -212,6 +253,10 @@ class PaymentServiceTest {
 
         Payment payment = Payment.builder()
                 .id(1L)
+                .bookingId(1L)
+                .amount(new BigDecimal("250.00"))
+                .currency("MAD")
+                .transactionReference("TX-123")
                 .status(PaymentStatus.SUCCESS)
                 .build();
 
@@ -227,8 +272,11 @@ class PaymentServiceTest {
         assertEquals(PaymentStatus.REFUNDED,
                 response.getStatus());
 
-        verify(paymentRepository)
+        verify(paymentRepository, times(1))
                 .saveAndFlush(payment);
+
+        verify(eventPublisher, times(1))
+                .publishEvent(any(PaymentEvent.class));
     }
 
     // 10. Remboursement non autorisé
@@ -250,6 +298,8 @@ class PaymentServiceTest {
 
         verify(paymentRepository, never())
                 .saveAndFlush(any(Payment.class));
+
+        verifyNoInteractions(eventPublisher);
     }
 
     // 11. Paiement introuvable
@@ -263,6 +313,8 @@ class PaymentServiceTest {
                 PaymentNotFoundException.class,
                 () -> paymentService.getPaymentById(99L)
         );
+
+        verifyNoInteractions(eventPublisher);
     }
 
     // 12. Remboursement répété
@@ -285,5 +337,7 @@ class PaymentServiceTest {
 
         verify(paymentRepository, never())
                 .saveAndFlush(any(Payment.class));
+
+        verifyNoInteractions(eventPublisher);
     }
 }

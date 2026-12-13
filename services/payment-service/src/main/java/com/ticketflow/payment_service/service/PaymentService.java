@@ -13,6 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import com.ticketflow.payment_service.kafka.PaymentEvent;
+import org.springframework.context.ApplicationEventPublisher;
+import java.time.Instant;
+import java.util.UUID;
+
 
 @Service
 @RequiredArgsConstructor
@@ -20,6 +25,8 @@ import java.util.List;
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
+    private final BookingValidationService bookingValidationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Effectuer un paiement
     public PaymentResponse processPayment(
@@ -102,6 +109,7 @@ public class PaymentService {
                 };
 
         // Créer le paiement
+        bookingValidationService.validateBooking(request);
         Payment payment = Payment.builder()
                 .bookingId(request.getBookingId())
                 .amount(request.getAmount())
@@ -111,7 +119,9 @@ public class PaymentService {
                 .build();
 
         Payment savedPayment =
-                paymentRepository.save(payment);
+                paymentRepository.saveAndFlush(payment);
+
+        publishPaymentEvent(savedPayment);
 
         return mapToResponse(savedPayment);
     }
@@ -171,8 +181,12 @@ public class PaymentService {
 
         payment.setStatus(PaymentStatus.REFUNDED);
 
-        return mapToResponse(
-                paymentRepository.saveAndFlush(payment));
+        Payment refundedPayment =
+                paymentRepository.saveAndFlush(payment);
+
+        publishPaymentEvent(refundedPayment);
+
+        return mapToResponse(refundedPayment);
     }
 
     // Conversion Entity vers DTO
@@ -190,4 +204,31 @@ public class PaymentService {
                 .updatedAt(payment.getUpdatedAt())
                 .build();
     }
+
+    private void publishPaymentEvent(Payment payment) {
+
+        String eventType = switch (payment.getStatus()) {
+
+            case SUCCESS -> "PAYMENT_SUCCEEDED";
+            case FAILED -> "PAYMENT_FAILED";
+            case PENDING -> "PAYMENT_PENDING";
+            case REFUNDED -> "PAYMENT_REFUNDED";
+        };
+
+        PaymentEvent event = PaymentEvent.builder()
+                .eventId(UUID.randomUUID().toString())
+                .eventType(eventType)
+                .paymentId(payment.getId())
+                .bookingId(payment.getBookingId())
+                .amount(payment.getAmount())
+                .currency(payment.getCurrency())
+                .transactionReference(
+                        payment.getTransactionReference())
+                .status(payment.getStatus())
+                .timestamp(Instant.now())
+                .build();
+
+        eventPublisher.publishEvent(event);
+    }
+
 }
