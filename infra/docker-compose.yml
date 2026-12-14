@@ -1,4 +1,188 @@
 services:
+
+  # ── Bases de données ───────────────────────────────────────────────────────
+
+  postgres-customers:
+    image: postgres:16-alpine
+    container_name: postgres-customers
+    environment:
+      POSTGRES_DB: ticketflow_customers
+      POSTGRES_USER: ticketflow
+      POSTGRES_PASSWORD: ticketflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata-customers:/var/lib/postgresql/data
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_customers"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-events:
+    image: postgres:16-alpine
+    container_name: postgres-events
+    environment:
+      POSTGRES_DB: ticketflow_events
+      POSTGRES_USER: ticketflow
+      POSTGRES_PASSWORD: ticketflow
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata-events:/var/lib/postgresql/data
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_events"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-bookings:
+    image: postgres:16-alpine
+    container_name: postgres-bookings
+    environment:
+      POSTGRES_DB: ticketflow_bookings
+      POSTGRES_USER: ticketflow
+      POSTGRES_PASSWORD: ticketflow
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata-bookings:/var/lib/postgresql/data
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_bookings"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-payments:
+    image: postgres:16-alpine
+    container_name: postgres-payments
+    environment:
+      POSTGRES_DB: ticketflow_payments
+      POSTGRES_USER: ticketflow
+      POSTGRES_PASSWORD: ticketflow
+    ports:
+      - "5435:5432"
+    volumes:
+      - pgdata-payments:/var/lib/postgresql/data
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_payments"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-tickets:
+    image: postgres:16-alpine
+    container_name: postgres-tickets
+    environment:
+      POSTGRES_DB: ticketflow_tickets
+      POSTGRES_USER: ticketflow
+      POSTGRES_PASSWORD: ticketflow
+    ports:
+      - "5436:5432"
+    volumes:
+      - pgdata-tickets:/var/lib/postgresql/data
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_tickets"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Kafka ──────────────────────────────────────────────────────────────────
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - ticketflow-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server kafka:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # ── Infrastructure Spring Cloud ────────────────────────────────────────────
+
+  discovery-server:
+    build:
+      context: ..
+      dockerfile: services/discovery_server/discovery_server/Dockerfile
+    container_name: discovery-server
+    ports:
+      - "8761:8761"
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8761/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  config-server:
+    build:
+      context: ..
+      dockerfile: services/config-server/Dockerfile
+    container_name: config-server
+    ports:
+      - "8888:8888"
+    environment:
+      EUREKA_URL: http://discovery-server:8761/eureka/
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8888/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: services/api-gateway/api-gateway/Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_URL: http://discovery-server:8761/eureka/
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+    networks:
+      - ticketflow-network
+
+  # ── Services métier ────────────────────────────────────────────────────────
+
   customer-service:
     build:
       context: ..
@@ -6,3 +190,139 @@ services:
     container_name: customer-service
     ports:
       - "8081:8081"
+    environment:
+      DB_HOST: postgres-customers
+      DB_USER: ticketflow
+      DB_PASSWORD: ticketflow
+      EUREKA_URL: http://discovery-server:8761/eureka/
+    depends_on:
+      postgres-customers:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    networks:
+      - ticketflow-network
+
+  event-service:
+    build:
+      context: ..
+      dockerfile: services/event-service/Dockerfile
+    container_name: event-service
+    ports:
+      - "8083:8083"
+    environment:
+      DB_HOST: postgres-events
+      DB_USER: ticketflow
+      DB_PASSWORD: ticketflow
+      EUREKA_URL: http://discovery-server:8761/eureka/
+    depends_on:
+      postgres-events:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    networks:
+      - ticketflow-network
+
+  booking-service:
+    build:
+      context: ..
+      dockerfile: services/booking-service/Dockerfile
+    container_name: booking-service
+    ports:
+      - "8084:8084"
+    environment:
+      DB_HOST: postgres-bookings
+      DB_USER: ticketflow
+      DB_PASSWORD: ticketflow
+      EUREKA_URL: http://discovery-server:8761/eureka/
+    depends_on:
+      postgres-bookings:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      event-service:
+        condition: service_started
+    networks:
+      - ticketflow-network
+
+  payment-service:
+    build:
+      context: ..
+      dockerfile: services/payment-service/Dockerfile
+    container_name: payment-service
+    ports:
+      - "8085:8085"
+    environment:
+      DB_HOST: postgres-payments
+      DB_USER: ticketflow
+      DB_PASSWORD: ticketflow
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      CONFIG_SERVER_URL: http://config-server:8888
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_ISSUER_URI: ""
+      JWT_AUDIENCE: ""
+    depends_on:
+      postgres-payments:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - ticketflow-network
+
+  ticket-service:
+    build:
+      context: ..
+      dockerfile: services/ticket-service/Dockerfile
+    container_name: ticket-service
+    ports:
+      - "8086:8086"
+    environment:
+      DB_HOST: postgres-tickets
+      DB_USER: ticketflow
+      DB_PASSWORD: ticketflow
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      postgres-tickets:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - ticketflow-network
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: services/notification-service/Dockerfile
+    container_name: notification-service
+    ports:
+      - "8087:8087"
+    environment:
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - ticketflow-network
+
+# ── Volumes ────────────────────────────────────────────────────────────────
+
+volumes:
+  pgdata-customers:
+  pgdata-events:
+  pgdata-bookings:
+  pgdata-payments:
+  pgdata-tickets:
+
+# ── Réseau ─────────────────────────────────────────────────────────────────
+
+networks:
+  ticketflow-network:
+    driver: bridge
