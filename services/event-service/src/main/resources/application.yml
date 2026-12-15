@@ -5,6 +5,12 @@ spring:
   application:
     name: event-service
 
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/ticketflow}
+
 eureka:
   client:
     service-url:
