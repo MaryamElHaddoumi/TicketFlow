@@ -1,0 +1,84 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: payment-service
+
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+  cloud:
+    config:
+      enabled: true
+
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          booking-service:
+            connectTimeout: 2000
+            readTimeout: 3000
+
+  kafka:
+    bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      properties:
+        "[enable.idempotence]": true
+        "[spring.json.add.type.headers]": false
+        "[max.block.ms]": 3000
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: "${JWT_ISSUER_URI}"
+          audiences:
+            - "${JWT_AUDIENCE}"
+
+eureka:
+  client:
+    service-url:
+      defaultZone: "${EUREKA_URL:http://localhost:8761/eureka/}"
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 6s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+payment:
+  booking-validation:
+    enabled: false
+  kafka:
+    topic: payment-events
+    enabled: false

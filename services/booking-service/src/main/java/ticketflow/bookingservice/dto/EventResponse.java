@@ -1,4 +1,14 @@
 package ticketflow.bookingservice.dto;
 
-public record EventResponse(Long id) {
-}
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record EventResponse(
+        Long id,
+        String title,
+        String location,
+        LocalDateTime eventDate,
+        Integer availableSeats,
+        BigDecimal price,
+        String status
+) {}

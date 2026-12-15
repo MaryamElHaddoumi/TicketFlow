@@ -1,0 +1,18 @@
+# Profil local — utiliser avec: spring.profiles.active=local
+# Lance PostgreSQL d'abord: docker run -d --name pg-events -e POSTGRES_DB=ticketflow_events -e POSTGRES_USER=ticketflow -e POSTGRES_PASSWORD=ticketflow -p 5433:5432 postgres:16-alpine
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/ticketflow_events
+    username: ticketflow
+    password: ticketflow
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+
+eureka:
+  client:
+    enabled: false
+
+spring.cloud.config.enabled: false
