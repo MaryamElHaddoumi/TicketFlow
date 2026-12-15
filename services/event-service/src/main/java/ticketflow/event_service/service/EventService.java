@@ -1,6 +1,5 @@
 package ticketflow.event_service.service;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,11 +15,14 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class EventService {
 
     private final EventRepository repo;
+
+    public EventService(EventRepository repo) {
+        this.repo = repo;
+    }
 
     // Catalogue public paginé
     @Transactional(readOnly = true)

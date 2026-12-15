@@ -1,7 +1,6 @@
 package ticketflow.event_service.controller;
 
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,10 +14,13 @@ import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/events")
-@RequiredArgsConstructor
 public class EventController {
 
     private final EventService service;
+
+    public EventController(EventService service) {
+        this.service = service;
+    }
 
     // ── Catalogue public ────────────────────────────────────────────────────
 
