@@ -1,8 +1,7 @@
 package ticketflow.bookingservice.entity;
 
 public enum BookingStatus {
-    PENDING_PAYMENT,
+    PENDING,
     CONFIRMED,
-    CANCELLED,
-    EXPIRED
+    CANCELLED
 }
