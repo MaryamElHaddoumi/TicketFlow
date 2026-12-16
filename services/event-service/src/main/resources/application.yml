@@ -5,6 +5,23 @@ spring:
   application:
     name: event-service
 
+  datasource:
+    url: ${EVENT_DB_URL:jdbc:postgresql://127.0.0.1:5432/event_db}
+    username: ${EVENT_DB_USERNAME:postgres}
+    password: ${EVENT_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
 eureka:
   client:
     service-url:
@@ -20,3 +37,23 @@ management:
     web:
       exposure:
         include: health,info
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+    doc-expansion: none
+    filter: true
+    try-it-out-enabled: true
+
+event:
+  hold:
+    duration: PT15M
+    check-interval: 30000
