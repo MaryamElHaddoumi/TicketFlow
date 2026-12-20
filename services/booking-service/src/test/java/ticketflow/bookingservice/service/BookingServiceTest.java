@@ -32,7 +32,7 @@ class BookingServiceTest {
         );
 
         when(eventClient.getById(1L))
-                .thenReturn(new EventResponse(1L));
+                .thenReturn(new EventResponse(1L, "Test Event", "Casablanca", null, 100, null, "PUBLISHED"));
 
         when(customerClient.getById(1L))
                 .thenReturn(new CustomerResponse(1L));

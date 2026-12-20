@@ -1,0 +1,107 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: payment-service
+
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5435}/${DB_NAME:ticketflow_payments}
+    username: ${DB_USER:ticketflow}
+    password: ${DB_PASSWORD:ticketflow}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          booking-service:
+            connectTimeout: 2000
+            readTimeout: 3000
+
+  kafka:
+    bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      properties:
+        "[enable.idempotence]": true
+        "[spring.json.add.type.headers]": false
+        "[max.block.ms]": 3000
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: "${JWT_ISSUER_URI:http://localhost:8190/realms/ticketflow}"
+          jwk-set-uri: "${JWT_JWK_SET_URI:}"
+
+eureka:
+  client:
+    service-url:
+      defaultZone: "${EUREKA_URL:http://localhost:8761/eureka/}"
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 6s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+payment:
+  default-provider: "${PAYMENT_PROVIDER:SIMULATED}"
+  simulation:
+    enabled: ${PAYMENT_SIMULATION_ENABLED:true}
+  booking-validation:
+    enabled: ${PAYMENT_BOOKING_VALIDATION_ENABLED:false}
+  kafka:
+    topic: "${PAYMENT_KAFKA_TOPIC:payment-events}"
+    enabled: ${PAYMENT_KAFKA_ENABLED:false}
+  webhook:
+    secret: "${PAYMENT_WEBHOOK_SECRET:dev-webhook-secret-change-me}"
+    max-skew-seconds: ${PAYMENT_WEBHOOK_MAX_SKEW_SECONDS:300}
+  security:
+    audience: "${JWT_AUDIENCE:}"
+    accepted-issuers: "${JWT_ACCEPTED_ISSUERS:}"

@@ -1,19 +1,42 @@
 package ticketflow.bookingservice.entity;
 
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+@Entity
+@Table(name = "bookings")
 public class Booking {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
     private Long customerId;
     private Long eventId;
     private Integer quantity;
     private LocalDateTime bookingDate;
+
+    @Enumerated(EnumType.STRING)
     private BookingStatus status;
 
+    private LocalDateTime createdAt;
+    private LocalDateTime expiresAt;
+
     public Booking() {
-        this.bookingDate = LocalDateTime.now();
-        this.status = BookingStatus.PENDING;
+    }
+
+    @PrePersist
+    public void prePersist() {
+        LocalDateTime now = LocalDateTime.now();
+        if (createdAt == null) {
+            createdAt = now;
+        }
+        if (bookingDate == null) {
+            bookingDate = now;
+        }
+        if (status == null) {
+            status = BookingStatus.PENDING;
+        }
     }
 
     public Long getId() {
@@ -62,5 +85,21 @@ public class Booking {
 
     public void setStatus(BookingStatus status) {
         this.status = status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(LocalDateTime expiresAt) {
+        this.expiresAt = expiresAt;
     }
 }
