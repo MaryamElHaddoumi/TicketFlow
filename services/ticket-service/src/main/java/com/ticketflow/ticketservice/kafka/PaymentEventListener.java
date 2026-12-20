@@ -13,22 +13,34 @@ public class PaymentEventListener {
 
     private final TicketService ticketService;
 
-    @KafkaListener(topics = "payment-events", groupId = "ticket-service")
+    @KafkaListener(
+            topics = "${ticket.kafka.payment-topic:payment-events}",
+            groupId = "${spring.kafka.consumer.group-id:ticket-service}",
+            containerFactory = "paymentKafkaListenerContainerFactory")
     public void onPaymentEvent(PaymentSucceededEvent event) {
-        if (!"PAYMENT_SUCCEEDED".equals(event.getEventType())) {
-            return; // On ne traite que les paiements réussis
+        if (event == null || event.getEventType() == null || event.getPaymentId() == null) {
+            log.warn("Ignoring null/incomplete payment event payload");
+            return;
         }
-        log.info("Received PAYMENT_SUCCEEDED for bookingId={} paymentId={}",
-                event.getBookingId(), event.getPaymentId());
-        try {
-            ticketService.issue(
-                    event.getBookingId(),
-                    event.getPaymentId(),
-                    event.getUserId(),
-                    null // eventId à compléter lors de l'intégration avec booking-service
-            );
-        } catch (Exception e) {
-            log.error("Failed to issue ticket for paymentId={}: {}", event.getPaymentId(), e.getMessage());
+
+        switch (event.getEventType()) {
+            case "PAYMENT_SUCCEEDED" -> {
+                log.info("Issuing ticket for PAYMENT_SUCCEEDED: bookingId={} paymentId={} userId={} correlationId={}",
+                        event.getBookingId(), event.getPaymentId(), event.getUserId(), event.getCorrelationId());
+                ticketService.issue(
+                        event.getBookingId(),
+                        event.getPaymentId(),
+                        event.getUserId(),
+                        event.getEventIdRef(),
+                        event.getCorrelationId()
+                );
+            }
+            case "PAYMENT_REFUNDED" -> {
+                log.info("Cancelling ticket for PAYMENT_REFUNDED: paymentId={} correlationId={}",
+                        event.getPaymentId(), event.getCorrelationId());
+                ticketService.cancelByPaymentId(event.getPaymentId());
+            }
+            default -> log.debug("Ignoring payment eventType={}", event.getEventType());
         }
     }
 }

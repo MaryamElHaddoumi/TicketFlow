@@ -1,56 +1,27 @@
-# customer-service
+# Customer Service
 
-> Customer profiles: the first business microservice of TicketFlow.
+Microservice de gestion des comptes clients, profils et préférences pour **TicketFlow** (FR-005, FR-006, FR-021, §7.1–§7.2).
 
-## Concept illustrated
-A standalone Spring Boot REST service with its own database. It owns customer
-data (name, email, phone). Authentication will be delegated to Keycloak later;
-this service only manages the business profile.
+| Propriété | Valeur |
+|-----------|--------|
+| Port | `8081` |
+| Base URL | `/api/v1/customers` (alias `/api/customers`) |
+| Base de données | PostgreSQL (`ticketflow_customers`, H2 en test) |
+| Découverte | Eureka (`discovery-server:8761`) |
+| Sécurité | OAuth2 Resource Server JWT (Keycloak) |
+| Swagger UI | `http://localhost:8081/swagger-ui.html` (`ROLE_ADMIN`) |
 
-## Overview
-- **Port:** 8081
-- **Database:** H2 in-memory (recreated on every start)
-- **Depends on:** nothing
+## Endpoints REST
 
-| Method | Path | Description |
-|---|---|---|
-| POST | `/api/customers` | Create a customer (201 + Location) |
-| GET | `/api/customers/{id}` | Get one customer |
-| GET | `/api/customers` | List customers |
-| PUT | `/api/customers/{id}` | Update a customer |
-| DELETE | `/api/customers/{id}` | Delete a customer |
-
-Errors follow RFC 9457 (`ProblemDetail`): 400 validation, 404 not found, 409 duplicate email.
-
-## Package layout
-    controllers/   REST endpoints
-    service/       business logic
-    repos/         Spring Data repositories
-    entities/      JPA entities
-    dto/           request/response records (the API contract)
-    exceptions/    domain exceptions and their HTTP mapping
-
-## Run locally
-    ./mvnw -pl services/customer-service spring-boot:run
-
-    curl -i -X POST localhost:8081/api/customers \
-      -H 'Content-Type: application/json' \
-      -d '{"firstName":"Sara","lastName":"Idrissi","email":"sara@example.com"}'
-
-## Run with Docker
-    docker compose -f infra/docker-compose.yml up --build customer-service
-
-## Run the tests
-    ./mvnw -pl services/customer-service test
-
-## Exercise
-1. Add a `GET /api/customers?email=...` search endpoint with a test.
-2. Restart the service and list customers. Why is the list empty? What would
-   you change to keep the data?
-
-## Common pitfalls
-- Exposing JPA entities directly in the API couples your contract to your
-  database schema: that is why we use `CustomerResponse`.
-- `open-in-view` is disabled on purpose to avoid lazy-loading surprises.
-- An in-memory database is fine for learning but never shared between
-  services: each service owns its data.
+| Méthode | Endpoint | Rôles | Description |
+|---------|----------|-------|-------------|
+| `POST` | `/` | Public | Création de compte client |
+| `GET` | `/me` | `USER`, `CUSTOMER`, `ADMIN` | Profil courant (auto-provisionnement depuis JWT OIDC) |
+| `PUT` | `/me` | `USER`, `CUSTOMER`, `ADMIN` | Modifier les champs autorisés (`firstName`, `lastName`, `phone`, `locale`, `newsletterOptIn`) |
+| `POST` | `/me/close` | `USER`, `CUSTOMER`, `ADMIN` | Clôture logique du compte (conservation conforme FR-005) |
+| `GET` | `/{id}` | Propriétaire ou `ADMIN` | Consulter un client |
+| `PUT` | `/{id}` | Propriétaire ou `ADMIN` | Modifier un client |
+| `GET` | `/` | `ADMIN` | Lister tous les clients |
+| `POST` | `/{id}/close` | `ADMIN` | Clôturer un compte |
+| `DELETE` | `/{id}` | `ADMIN` | Supprimer un compte |
+| `GET` | `/actuator/health` | Public | Santé du service |

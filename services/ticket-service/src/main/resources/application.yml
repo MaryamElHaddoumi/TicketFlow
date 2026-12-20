@@ -6,33 +6,41 @@ spring:
     name: ticket-service
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:5432/ticketflow_tickets
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5436}/${DB_NAME:ticketflow_tickets}
     username: ${DB_USER:ticketflow}
     password: ${DB_PASSWORD:ticketflow}
+    driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
       ddl-auto: update
     show-sql: false
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
+    open-in-view: false
 
   kafka:
     bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}"
     consumer:
       group-id: ticket-service
       auto-offset-reset: earliest
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
       properties:
-        "[spring.json.trusted.packages]": "*"
-        "[spring.json.use.type.headers]": false
+        "[enable.idempotence]": true
+        "[spring.json.add.type.headers]": false
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: "${JWT_ISSUER_URI:http://localhost:8190/realms/ticketflow}"
+          jwk-set-uri: "${JWT_JWK_SET_URI:}"
 
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+      defaultZone: "${EUREKA_URL:http://localhost:8761/eureka/}"
     register-with-eureka: true
     fetch-registry: true
   instance:
@@ -43,3 +51,22 @@ management:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+ticket:
+  kafka:
+    enabled: ${TICKET_KAFKA_ENABLED:true}
+    topic: "${TICKET_KAFKA_TOPIC:ticket-events}"
+    payment-topic: "${PAYMENT_KAFKA_TOPIC:payment-events}"
+  security:
+    enabled: ${TICKET_SECURITY_ENABLED:true}
+    accepted-issuers: "${JWT_ACCEPTED_ISSUERS:}"
+    audience: "${JWT_AUDIENCE:}"
