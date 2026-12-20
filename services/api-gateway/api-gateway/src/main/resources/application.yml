@@ -1,4 +1,3 @@
-
 server:
   port: 8080
 
@@ -16,24 +15,22 @@ spring:
               lower-case-service-id: true
 
           routes:
-<<<<<<< HEAD
-            # Customer Service
-=======
 
->>>>>>> origin/main
+            # Customer Service
             - id: customer-service
               uri: lb://customer-service
               predicates:
-                - Path=/api/customers/**
+                - Path=/api/customers,/api/customers/**
               filters:
                 - AddResponseHeader=X-Served-By, api-gateway
 
-<<<<<<< HEAD
             # Event Service
             - id: event-service
               uri: lb://event-service
               predicates:
                 - Path=/api/events,/api/events/**
+              filters:
+                - AddResponseHeader=X-Served-By, api-gateway
 
             # Booking Service
             - id: booking-service
@@ -45,28 +42,28 @@ spring:
             - id: payment-service
               uri: lb://payment-service
               predicates:
-                - Path=/api/payments,/api/payments/**
+                - Path=/api/payments,/api/payments/**,/api/v1/payments,/api/v1/payments/**
 
             # Ticket Service
             - id: ticket-service
               uri: lb://ticket-service
               predicates:
                 - Path=/api/tickets,/api/tickets/**
-=======
-            - id: event-service
-              uri: lb://event-service
+
+            # Notification Service
+            - id: notification-service
+              uri: lb://notification-service
               predicates:
-                - Path=/api/events/**
-              filters:
-                - AddResponseHeader=X-Served-By, api-gateway
->>>>>>> origin/main
+                - Path=/api/notifications,/api/notifications/**,/api/v1/notifications,/api/v1/notifications/**
 
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
     register-with-eureka: true
     fetch-registry: true
+  instance:
+    prefer-ip-address: true
 
 management:
   endpoints:
