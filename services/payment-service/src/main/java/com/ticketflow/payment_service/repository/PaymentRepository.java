@@ -9,25 +9,21 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface PaymentRepository
-        extends JpaRepository<Payment, Long> {
+public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
-    Optional<Payment> findByIdempotencyKey(
-            String idempotencyKey
-    );
+    Optional<Payment> findByIdempotencyKey(String idempotencyKey);
 
-    Optional<Payment> findByTransactionReference(
-            String transactionReference
-    );
+    Optional<Payment> findByTransactionReference(String transactionReference);
+
+    Optional<Payment> findByExternalReference(String externalReference);
 
     List<Payment> findByBookingId(Long bookingId);
 
+    List<Payment> findByUserIdOrderByCreatedAtDesc(Long userId);
+
     List<Payment> findByStatus(PaymentStatus status);
 
-    boolean existsByBookingIdAndStatus(
-            Long bookingId,
-            PaymentStatus status
-    );
+    boolean existsByBookingIdAndStatus(Long bookingId, PaymentStatus status);
 
     List<Payment> findAllByOrderByCreatedAtDesc();
 }

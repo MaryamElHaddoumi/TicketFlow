@@ -9,7 +9,12 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "payments")
+@Table(name = "payments", indexes = {
+        @Index(name = "idx_payments_booking_id", columnList = "bookingId"),
+        @Index(name = "idx_payments_user_id", columnList = "userId"),
+        @Index(name = "idx_payments_status", columnList = "status"),
+        @Index(name = "idx_payments_external_ref", columnList = "externalReference")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -24,6 +29,8 @@ public class Payment {
     @Column(nullable = false)
     private Long bookingId;
 
+    private Long userId;
+
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
@@ -34,11 +41,34 @@ public class Payment {
     private String transactionReference;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 30)
     private PaymentStatus status;
 
     @Column(nullable = false, unique = true)
     private String idempotencyKey;
+
+    @Column(nullable = false, length = 50)
+    private String provider;
+
+    @Column(length = 50)
+    private String paymentMethod;
+
+    @Column(length = 255)
+    private String externalReference;
+
+    @Column(length = 500)
+    private String failureReason;
+
+    @Column(length = 500)
+    private String refundReason;
+
+    @Column(length = 255)
+    private String refundReference;
+
+    private LocalDateTime refundedAt;
+
+    @Column(length = 100)
+    private String correlationId;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -51,12 +81,16 @@ public class Payment {
         createdAt = LocalDateTime.now();
         updatedAt = createdAt;
 
-        if (transactionReference == null) {
+        if (transactionReference == null || transactionReference.isBlank()) {
             transactionReference = UUID.randomUUID().toString();
         }
 
         if (status == null) {
             status = PaymentStatus.PENDING;
+        }
+
+        if (provider == null || provider.isBlank()) {
+            provider = "SIMULATED";
         }
     }
 

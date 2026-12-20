@@ -4,5 +4,6 @@ public enum SimulationResult {
     SUCCESS,
     FAILED,
     PENDING,
+    CANCELLED,
     UNAVAILABLE
 }

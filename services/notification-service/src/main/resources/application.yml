@@ -5,21 +5,38 @@ spring:
   application:
     name: notification-service
 
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5437}/${DB_NAME:ticketflow_notifications}
+    username: ${DB_USER:ticketflow}
+    password: ${DB_PASSWORD:ticketflow}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+
   kafka:
     bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}"
     consumer:
       group-id: notification-service
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
       properties:
         "[spring.json.trusted.packages]": "*"
         "[spring.json.use.type.headers]": false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        "[spring.json.add.type.headers]": false
 
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+      defaultZone: "${EUREKA_URL:http://localhost:8761/eureka/}"
     register-with-eureka: true
     fetch-registry: true
   instance:
@@ -30,7 +47,32 @@ management:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
 
 notification:
-  # Canal simulé par défaut — remplacer par SMTP/SMS pour la production
-  channel: console
+  default-channel: "${NOTIFICATION_CHANNEL:CONSOLE}"
+  max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:3}
+  retry-backoff-ms: ${NOTIFICATION_RETRY_BACKOFF_MS:1000}
+  dlt-suffix: ".DLT"
+  topics:
+    payment: "${NOTIFICATION_PAYMENT_TOPIC:payment-events}"
+    booking: "${NOTIFICATION_BOOKING_TOPIC:booking-events}"
+    ticket: "${NOTIFICATION_TICKET_TOPIC:ticket-events}"
+    event: "${NOTIFICATION_EVENT_TOPIC:event-events}"
+    requests: "${NOTIFICATION_REQUEST_TOPIC:notification-requests}"
+  email:
+    enabled: ${NOTIFICATION_EMAIL_ENABLED:false}
+    from-address: "${NOTIFICATION_EMAIL_FROM:no-reply@ticketflow.local}"
+    webhook-url: "${NOTIFICATION_EMAIL_WEBHOOK_URL:}"
+  telegram:
+    enabled: ${NOTIFICATION_TELEGRAM_ENABLED:false}
+    bot-token: "${TELEGRAM_BOT_TOKEN:}"
+    api-base-url: "${TELEGRAM_API_BASE_URL:https://api.telegram.org}"

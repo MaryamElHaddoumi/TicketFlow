@@ -1,6 +1,35 @@
+name: ticketflow
+
 services:
 
-  # ── Bases de données ───────────────────────────────────────────────────────
+  # ── Keycloak (Identity Provider / OAuth2 / OpenID Connect) ────────────────
+
+  keycloak:
+    # Identity provider (OAuth2 / OpenID Connect). Pinned version: check the latest 26.x tag on quay.io if the pull fails.
+    image: quay.io/keycloak/keycloak:26.8.1
+    container_name: keycloak
+    # start-dev: development mode (HTTP, embedded H2 database). --import-realm loads infra/keycloak/*.json at first start.
+    command: start-dev --import-realm
+    environment:
+    # Administrator of the Keycloak console (NOT a TicketFlow user). Dev defaults: override them in infra/.env.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      # 8080 is already used by the api-gateway
+      - "8190:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+      - keycloak-data:/opt/keycloak/data
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /realms/ticketflow HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; grep -q '200 OK' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── Bases de données métier ────────────────────────────────────────────────
 
   postgres-customers:
     image: postgres:16-alpine
@@ -93,6 +122,25 @@ services:
       - ticketflow-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_tickets"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-notifications:
+    image: postgres:16-alpine
+    container_name: postgres-notifications
+    environment:
+      POSTGRES_DB: ticketflow_notifications
+      POSTGRES_USER: ticketflow
+      POSTGRES_PASSWORD: ticketflow
+    ports:
+      - "5437:5432"
+    volumes:
+      - pgdata-notifications:/var/lib/postgresql/data
+    networks:
+      - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_notifications"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -204,24 +252,31 @@ services:
       - ticketflow-network
 
   event-service:
-    build:
-      context: ..
-      dockerfile: services/event-service/Dockerfile
-    container_name: event-service
-    ports:
-      - "8083:8083"
-    environment:
-      DB_HOST: postgres-events
-      DB_USER: ticketflow
-      DB_PASSWORD: ticketflow
-      EUREKA_URL: http://discovery-server:8761/eureka/
-    depends_on:
-      postgres-events:
-        condition: service_healthy
-      discovery-server:
-        condition: service_healthy
-    networks:
-      - ticketflow-network
+    # ⚠️  Implémentation assurée par la copine responsable de l'event-service.
+    #     Décommenter ce bloc une fois sa PR mergée dans main.
+    #
+    # build:
+    #   context: ..
+    #   dockerfile: services/event-service/Dockerfile
+    # container_name: event-service
+    # ports:
+    #   - "8083:8083"
+    # environment:
+    #   DB_HOST: postgres-events
+    #   DB_USER: ticketflow
+    #   DB_PASSWORD: ticketflow
+    #   EUREKA_URL: http://discovery-server:8761/eureka/
+    # depends_on:
+    #   postgres-events:
+    #     condition: service_healthy
+    #   discovery-server:
+    #     condition: service_healthy
+    # networks:
+    #   - ticketflow-network
+    image: hello-world  # placeholder — remplacer par le vrai service
+    container_name: event-service-placeholder
+    profiles:
+      - disabled
 
   booking-service:
     build:
@@ -240,8 +295,6 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
-      event-service:
-        condition: service_started
     networks:
       - ticketflow-network
 
@@ -254,19 +307,36 @@ services:
       - "8085:8085"
     environment:
       DB_HOST: postgres-payments
-      DB_USER: ticketflow
-      DB_PASSWORD: ticketflow
+      DB_PORT: 5432
+      DB_NAME: ticketflow_payments
+      DB_USER: ${DB_USER:-ticketflow}
+      DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
       EUREKA_URL: http://discovery-server:8761/eureka/
       CONFIG_SERVER_URL: http://config-server:8888
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-false}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      JWT_ISSUER_URI: ""
-      JWT_AUDIENCE: ""
+      PAYMENT_KAFKA_ENABLED: ${PAYMENT_KAFKA_ENABLED:-true}
+      PAYMENT_SIMULATION_ENABLED: ${PAYMENT_SIMULATION_ENABLED:-true}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-dev-webhook-secret-change-me}
+      PAYMENT_BOOKING_VALIDATION_ENABLED: ${PAYMENT_BOOKING_VALIDATION_ENABLED:-false}
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/ticketflow/protocol/openid-connect/certs}
+      JWT_ACCEPTED_ISSUERS: ${JWT_ACCEPTED_ISSUERS:-http://localhost:8190/realms/ticketflow,http://keycloak:8080/realms/ticketflow}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-ticketflow-app}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8085/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
     depends_on:
       postgres-payments:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
       kafka:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     networks:
       - ticketflow-network
@@ -302,24 +372,44 @@ services:
     ports:
       - "8087:8087"
     environment:
+      DB_HOST: postgres-notifications
+      DB_PORT: 5432
+      DB_NAME: ticketflow_notifications
+      DB_USER: ${DB_USER:-ticketflow}
+      DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
       EUREKA_URL: http://discovery-server:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      NOTIFICATION_CHANNEL: ${NOTIFICATION_CHANNEL:-CONSOLE}
+      NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-false}
+      NOTIFICATION_TELEGRAM_ENABLED: ${NOTIFICATION_TELEGRAM_ENABLED:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
     depends_on:
+      postgres-notifications:
+        condition: service_healthy
       discovery-server:
         condition: service_healthy
       kafka:
         condition: service_healthy
     networks:
       - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8087/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
 
 # ── Volumes ────────────────────────────────────────────────────────────────
 
 volumes:
+  keycloak-data:
+  pgdata-keycloak:
   pgdata-customers:
   pgdata-events:
   pgdata-bookings:
   pgdata-payments:
   pgdata-tickets:
+  pgdata-notifications:
 
 # ── Réseau ─────────────────────────────────────────────────────────────────
 

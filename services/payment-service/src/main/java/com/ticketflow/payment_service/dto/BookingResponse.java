@@ -11,6 +11,9 @@ import java.math.BigDecimal;
 public class BookingResponse {
 
     private Long id;
+    private Long customerId;
+    private Long eventId;
+    private Integer quantity;
     private BigDecimal totalAmount;
     private String status;
 }

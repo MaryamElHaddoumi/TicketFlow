@@ -1,5 +1,7 @@
 package com.ticketflow.notificationservice.kafka;
 
+import com.ticketflow.notificationservice.dto.NotificationRequestDto;
+import com.ticketflow.notificationservice.enums.NotificationCategory;
 import com.ticketflow.notificationservice.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,32 +15,70 @@ public class PaymentEventListener {
 
     private final NotificationService notificationService;
 
-    @KafkaListener(topics = "payment-events", groupId = "notification-service")
+    @KafkaListener(
+            topics = "${notification.topics.payment:payment-events}",
+            groupId = "${spring.kafka.consumer.group-id:notification-service}",
+            containerFactory = "paymentKafkaListenerContainerFactory")
     public void onPaymentEvent(PaymentEvent event) {
-        log.info("Notification trigger: eventType={} bookingId={}", event.getEventType(), event.getBookingId());
+        if (event == null || event.getEventType() == null || event.getEventType().isBlank()) {
+            log.warn("Ignoring null/empty payment event payload");
+            return;
+        }
 
-        String recipient = "user-" + event.getUserId() + "@ticketflow.local"; // remplacer par email réel
+        log.info("Notification trigger: eventType={} eventId={} bookingId={} correlationId={}",
+                event.getEventType(), event.getEventId(), event.getBookingId(), event.getCorrelationId());
+
+        String bookingRef = event.getBookingId() != null ? String.valueOf(event.getBookingId()) : "n/a";
+        String amountStr = String.format("%s %s",
+                event.getAmount() != null ? event.getAmount() : "?",
+                event.getCurrency() != null ? event.getCurrency() : "");
+        String txRef = event.getTransactionReference() != null ? event.getTransactionReference() : "n/a";
+        String reason = event.getReason() != null && !event.getReason().isBlank() ? event.getReason() : null;
+
+        String subject;
+        String body;
 
         switch (event.getEventType()) {
-            case "PAYMENT_SUCCEEDED" -> notificationService.send(
-                    recipient,
-                    "✅ Paiement confirmé — Réservation #" + event.getBookingId(),
-                    String.format("Votre paiement de %s %s a été accepté. Référence : %s",
-                            event.getAmount(), event.getCurrency(), event.getTransactionReference())
-            );
-            case "PAYMENT_FAILED" -> notificationService.send(
-                    recipient,
-                    "❌ Paiement refusé — Réservation #" + event.getBookingId(),
-                    String.format("Votre paiement de %s %s a été refusé. Réservation #%s.",
-                            event.getAmount(), event.getCurrency(), event.getBookingId())
-            );
-            case "PAYMENT_REFUNDED" -> notificationService.send(
-                    recipient,
-                    "↩️ Remboursement effectué — Réservation #" + event.getBookingId(),
-                    String.format("Un remboursement de %s %s a été traité. Référence : %s",
-                            event.getAmount(), event.getCurrency(), event.getTransactionReference())
-            );
-            default -> log.debug("No notification configured for eventType={}", event.getEventType());
+            case "PAYMENT_SUCCEEDED" -> {
+                subject = "Paiement confirmé — Réservation #" + bookingRef;
+                body = String.format("Votre paiement de %s a été accepté. Référence : %s.", amountStr.trim(), txRef);
+            }
+            case "PAYMENT_FAILED" -> {
+                subject = "Paiement refusé — Réservation #" + bookingRef;
+                body = String.format("Votre paiement de %s a été refusé.%s",
+                        amountStr.trim(), reason != null ? " Motif : " + reason : "");
+            }
+            case "PAYMENT_PENDING" -> {
+                subject = "Paiement en attente — Réservation #" + bookingRef;
+                body = String.format("Votre paiement de %s est en cours de traitement. Référence : %s.",
+                        amountStr.trim(), txRef);
+            }
+            case "PAYMENT_CANCELLED" -> {
+                subject = "Paiement annulé — Réservation #" + bookingRef;
+                body = String.format("Votre paiement de %s a été annulé.%s",
+                        amountStr.trim(), reason != null ? " Motif : " + reason : "");
+            }
+            case "PAYMENT_REFUNDED" -> {
+                subject = "Remboursement effectué — Réservation #" + bookingRef;
+                body = String.format("Un remboursement de %s a été traité. Référence : %s.%s",
+                        amountStr.trim(), txRef, reason != null ? " Motif : " + reason : "");
+            }
+            default -> {
+                log.debug("No notification configured for payment eventType={}", event.getEventType());
+                return;
+            }
         }
+
+        notificationService.dispatch(NotificationRequestDto.builder()
+                .eventId(event.getEventId())
+                .eventType(event.getEventType())
+                .aggregateId(event.getAggregateId() != null ? event.getAggregateId()
+                        : (event.getPaymentId() != null ? String.valueOf(event.getPaymentId()) : null))
+                .correlationId(event.getCorrelationId())
+                .userId(event.getUserId())
+                .category(NotificationCategory.TRANSACTIONAL)
+                .subject(subject)
+                .body(body)
+                .build());
     }
 }
