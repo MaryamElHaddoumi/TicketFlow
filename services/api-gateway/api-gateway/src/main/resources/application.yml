@@ -20,7 +20,7 @@ spring:
             - id: customer-service
               uri: lb://customer-service
               predicates:
-                - Path=/api/customers,/api/customers/**
+                - Path=/api/customers,/api/customers/**,/api/v1/customers,/api/v1/customers/**
               filters:
                 - AddResponseHeader=X-Served-By, api-gateway
 
@@ -48,7 +48,7 @@ spring:
             - id: ticket-service
               uri: lb://ticket-service
               predicates:
-                - Path=/api/tickets,/api/tickets/**
+                - Path=/api/tickets,/api/tickets/**,/api/v1/tickets,/api/v1/tickets/**
 
             # Notification Service
             - id: notification-service

@@ -240,16 +240,31 @@ services:
       - "8081:8081"
     environment:
       DB_HOST: postgres-customers
-      DB_USER: ticketflow
-      DB_PASSWORD: ticketflow
+      DB_PORT: 5432
+      DB_NAME: ticketflow_customers
+      DB_USER: ${DB_USER:-ticketflow}
+      DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
       EUREKA_URL: http://discovery-server:8761/eureka/
+      CUSTOMER_SECURITY_ENABLED: ${CUSTOMER_SECURITY_ENABLED:-true}
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/ticketflow/protocol/openid-connect/certs}
+      JWT_ACCEPTED_ISSUERS: ${JWT_ACCEPTED_ISSUERS:-http://localhost:8190/realms/ticketflow,http://keycloak:8080/realms/ticketflow}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-ticketflow-app}
     depends_on:
       postgres-customers:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
     networks:
       - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
 
   event-service:
     # ⚠️  Implémentation assurée par la copine responsable de l'event-service.
@@ -350,10 +365,18 @@ services:
       - "8086:8086"
     environment:
       DB_HOST: postgres-tickets
-      DB_USER: ticketflow
-      DB_PASSWORD: ticketflow
+      DB_PORT: 5432
+      DB_NAME: ticketflow_tickets
+      DB_USER: ${DB_USER:-ticketflow}
+      DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
       EUREKA_URL: http://discovery-server:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      TICKET_KAFKA_ENABLED: ${TICKET_KAFKA_ENABLED:-true}
+      TICKET_SECURITY_ENABLED: ${TICKET_SECURITY_ENABLED:-true}
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/ticketflow/protocol/openid-connect/certs}
+      JWT_ACCEPTED_ISSUERS: ${JWT_ACCEPTED_ISSUERS:-http://localhost:8190/realms/ticketflow,http://keycloak:8080/realms/ticketflow}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-ticketflow-app}
     depends_on:
       postgres-tickets:
         condition: service_healthy
@@ -361,8 +384,16 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
     networks:
       - ticketflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8086/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
 
   notification-service:
     build:
