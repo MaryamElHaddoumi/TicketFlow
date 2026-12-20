@@ -4,28 +4,36 @@ import ticketflow.event_service.entity.Event;
 import ticketflow.event_service.entity.EventStatus;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record EventResponse(
+
         Long id,
-        String title,
+        String name,
         String description,
         String location,
-        String category,
-        LocalDateTime eventDate,
-        Integer totalCapacity,
-        Integer availableSeats,
+        Instant eventDate,
         BigDecimal price,
+        Integer totalTickets,
+        Integer availableTickets,
         EventStatus status,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        Instant createdAt
+
 ) {
-    public static EventResponse from(Event e) {
+
+    public static EventResponse fromEntity(Event event) {
+
         return new EventResponse(
-                e.getId(), e.getTitle(), e.getDescription(),
-                e.getLocation(), e.getCategory(), e.getEventDate(),
-                e.getTotalCapacity(), e.getAvailableSeats(), e.getPrice(),
-                e.getStatus(), e.getCreatedAt(), e.getUpdatedAt()
+                event.getId(),
+                event.getName(),
+                event.getDescription(),
+                event.getLocation(),
+                event.getEventDate(),
+                event.getPrice(),
+                event.getTotalTickets(),
+                event.getAvailableTickets(),
+                event.getStatus(),
+                event.getCreatedAt()
         );
     }
 }

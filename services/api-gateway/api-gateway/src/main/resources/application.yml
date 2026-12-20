@@ -16,7 +16,11 @@ spring:
               lower-case-service-id: true
 
           routes:
+<<<<<<< HEAD
             # Customer Service
+=======
+
+>>>>>>> origin/main
             - id: customer-service
               uri: lb://customer-service
               predicates:
@@ -24,6 +28,7 @@ spring:
               filters:
                 - AddResponseHeader=X-Served-By, api-gateway
 
+<<<<<<< HEAD
             # Event Service
             - id: event-service
               uri: lb://event-service
@@ -47,6 +52,14 @@ spring:
               uri: lb://ticket-service
               predicates:
                 - Path=/api/tickets,/api/tickets/**
+=======
+            - id: event-service
+              uri: lb://event-service
+              predicates:
+                - Path=/api/events/**
+              filters:
+                - AddResponseHeader=X-Served-By, api-gateway
+>>>>>>> origin/main
 
 eureka:
   client:

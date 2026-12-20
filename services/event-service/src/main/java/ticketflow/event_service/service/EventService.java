@@ -1,137 +1,278 @@
 package ticketflow.event_service.service;
 
-import org.springframework.data.domain.*;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
+
 import ticketflow.event_service.dto.EventRequest;
 import ticketflow.event_service.dto.EventResponse;
 import ticketflow.event_service.entity.Event;
 import ticketflow.event_service.entity.EventStatus;
 import ticketflow.event_service.repository.EventRepository;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
 
 @Service
-@Transactional
+@Validated
+@Transactional(readOnly = true)
 public class EventService {
 
-    private final EventRepository repo;
+    private final EventRepository repository;
+    private final EntityManager entityManager;
 
-    public EventService(EventRepository repo) {
-        this.repo = repo;
+    public EventService(EventRepository repository,
+                        EntityManager entityManager) {
+        this.repository = repository;
+        this.entityManager = entityManager;
     }
 
-    // Catalogue public paginé
-    @Transactional(readOnly = true)
-    public Page<EventResponse> listPublished(int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("eventDate").ascending());
-        return repo.findByStatus(EventStatus.PUBLISHED, pageable).map(EventResponse::from);
+    // 1. Créer un événement
+    @Transactional
+    public EventResponse create(
+            @NotNull @Valid EventRequest request) {
+
+        Event event = new Event();
+
+        event.setName(request.name().trim());
+        event.setDescription(request.description());
+        event.setLocation(request.location().trim());
+        event.setEventDate(request.eventDate());
+        event.setPrice(request.price());
+        event.setTotalTickets(request.totalTickets());
+        event.setAvailableTickets(request.totalTickets());
+        event.setStatus(EventStatus.DRAFT);
+
+        Event savedEvent = repository.save(event);
+
+        return EventResponse.fromEntity(savedEvent);
     }
 
-    // Recherche avancée
-    @Transactional(readOnly = true)
-    public Page<EventResponse> search(
-            String keyword, String category, String location,
-            BigDecimal minPrice, BigDecimal maxPrice,
-            LocalDateTime from, LocalDateTime to,
-            int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("eventDate").ascending());
-        return repo.search(keyword, category, location, minPrice, maxPrice, from, to, pageable)
-                   .map(EventResponse::from);
+    // 2. Afficher tous les événements pour l'administration
+    public List<EventResponse> getAll() {
+
+        return repository.findAll()
+                .stream()
+                .map(EventResponse::fromEntity)
+                .toList();
     }
 
-    // Fiche événement public (non-brouillon uniquement)
-    @Transactional(readOnly = true)
+    // 3. Consulter un événement public par ID
     public EventResponse get(Long id) {
-        Event event = findById(id);
-        if (event.getStatus() == EventStatus.DRAFT) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found");
+
+        Event event = findEvent(id);
+
+        if (!isAvailable(event)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Event not available"
+            );
         }
-        return EventResponse.from(event);
+
+        return EventResponse.fromEntity(event);
     }
 
-    // Accès interne (pour OpenFeign — retourne aussi les brouillons)
-    @Transactional(readOnly = true)
-    public EventResponse getInternal(Long id) {
-        return EventResponse.from(findById(id));
+    // 4. Consulter un événement pour l'administration
+    public EventResponse getForAdmin(Long id) {
+
+        return EventResponse.fromEntity(findEvent(id));
     }
 
-    // Créer un événement (admin/organisateur)
-    public EventResponse create(EventRequest req) {
-        Event event = Event.builder()
-                .title(req.title())
-                .description(req.description())
-                .location(req.location())
-                .category(req.category())
-                .eventDate(req.eventDate())
-                .totalCapacity(req.totalCapacity())
-                .availableSeats(req.totalCapacity())
-                .price(req.price())
-                .status(EventStatus.DRAFT)
-                .build();
-        return EventResponse.from(repo.save(event));
+    // 5. Afficher les événements disponibles
+    public List<EventResponse> getPublishedEvents() {
+
+        return repository
+                .findByStatusAndEventDateAfterAndAvailableTicketsGreaterThan(
+                        EventStatus.PUBLISHED,
+                        Instant.now(),
+                        0
+                )
+                .stream()
+                .map(EventResponse::fromEntity)
+                .toList();
     }
 
-    // Modifier un événement
-    public EventResponse update(Long id, EventRequest req) {
-        Event event = findById(id);
-        event.setTitle(req.title());
-        event.setDescription(req.description());
-        event.setLocation(req.location());
-        event.setCategory(req.category());
-        event.setEventDate(req.eventDate());
-        event.setTotalCapacity(req.totalCapacity());
-        event.setPrice(req.price());
-        return EventResponse.from(repo.save(event));
+    // 6. Modifier un événement
+    @Transactional
+    public EventResponse update(
+            Long id,
+            @NotNull @Valid EventRequest request) {
+
+        Event event = findEventForUpdate(id);
+
+        if (event.getStatus() == EventStatus.CLOSED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A closed event cannot be modified"
+            );
+        }
+
+        int engagedTickets =
+                event.getTotalTickets()
+                - event.getAvailableTickets();
+
+        if (request.totalTickets() < engagedTickets) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Capacity cannot be lower than engaged tickets"
+            );
+        }
+
+        if (event.getStatus() == EventStatus.PUBLISHED
+                && !request.totalTickets()
+                .equals(event.getTotalTickets())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Capacity cannot be changed after publication"
+            );
+        }
+
+        event.setName(request.name().trim());
+        event.setDescription(request.description());
+        event.setLocation(request.location().trim());
+        event.setEventDate(request.eventDate());
+        event.setPrice(request.price());
+        event.setTotalTickets(request.totalTickets());
+
+        event.setAvailableTickets(
+                request.totalTickets() - engagedTickets
+        );
+
+        return EventResponse.fromEntity(
+                repository.save(event)
+        );
     }
 
-    // Publier un événement
+    // 7. Publier un événement
+    @Transactional
     public EventResponse publish(Long id) {
-        Event event = findById(id);
+
+        Event event = findEventForUpdate(id);
+
         if (event.getStatus() != EventStatus.DRAFT) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Only DRAFT events can be published");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only draft events can be published"
+            );
         }
+
+        if (!event.getEventDate().isAfter(Instant.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Event date must be in the future"
+            );
+        }
+
         event.setStatus(EventStatus.PUBLISHED);
-        return EventResponse.from(repo.save(event));
+
+        return EventResponse.fromEntity(
+                repository.save(event)
+        );
     }
 
-    // Fermer un événement
+    // 8. Clôturer un événement
+    @Transactional
     public EventResponse close(Long id) {
-        Event event = findById(id);
+
+        Event event = findEventForUpdate(id);
+
         if (event.getStatus() != EventStatus.PUBLISHED) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Only PUBLISHED events can be closed");
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only published events can be closed"
+            );
         }
+
         event.setStatus(EventStatus.CLOSED);
-        return EventResponse.from(repo.save(event));
+
+        return EventResponse.fromEntity(
+                repository.save(event)
+        );
     }
 
-    // Réduire les places disponibles (appelé par booking-service)
-    public void reserveSeats(Long id, int quantity) {
-        Event event = findById(id);
-        if (event.getAvailableSeats() < quantity) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Not enough available seats");
+    // 9. Rechercher par nom ou lieu
+    public List<EventResponse> search(String keyword) {
+
+        String searchText = keyword == null
+                ? ""
+                : keyword.trim().toLowerCase(Locale.ROOT);
+
+        return getPublishedEvents()
+                .stream()
+                .filter(event ->
+                        event.name()
+                                .toLowerCase(Locale.ROOT)
+                                .contains(searchText)
+                        ||
+                        event.location()
+                                .toLowerCase(Locale.ROOT)
+                                .contains(searchText)
+                )
+                .toList();
+    }
+
+    // 10. Vérifier les places disponibles
+    public boolean checkAvailability(Long id, int quantity) {
+
+        if (quantity <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Quantity must be greater than zero"
+            );
         }
-        event.setAvailableSeats(event.getAvailableSeats() - quantity);
-        repo.saveAndFlush(event);
+
+        Event event = findEvent(id);
+
+        return isAvailable(event)
+                && event.getAvailableTickets() >= quantity;
     }
 
-    // Restituer les places (annulation / expiration)
-    public void releaseSeats(Long id, int quantity) {
-        Event event = findById(id);
-        int restored = Math.min(event.getAvailableSeats() + quantity, event.getTotalCapacity());
-        event.setAvailableSeats(restored);
-        repo.saveAndFlush(event);
+    // Méthode interne de recherche
+    private Event findEvent(Long id) {
+
+        return repository.findById(id)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Event not found"
+                        )
+                );
     }
 
-    private Event findById(Long id) {
-        return repo.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Event not found: " + id));
+    // Verrouillage lors des modifications
+    private Event findEventForUpdate(Long id) {
+
+        Event event = entityManager.find(
+                Event.class,
+                id,
+                LockModeType.PESSIMISTIC_WRITE
+        );
+
+        if (event == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Event not found"
+            );
+        }
+
+        return event;
+    }
+
+    // Vérifier si l'événement est ouvert
+    private boolean isAvailable(Event event) {
+
+        return event.getStatus() == EventStatus.PUBLISHED
+                && event.getEventDate().isAfter(Instant.now())
+                && event.getAvailableTickets() > 0;
     }
 }

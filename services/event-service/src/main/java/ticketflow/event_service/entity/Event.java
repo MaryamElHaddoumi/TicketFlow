@@ -1,9 +1,8 @@
 package ticketflow.event_service.entity;
 
 import jakarta.persistence.*;
-
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "events")
@@ -13,94 +12,121 @@ public class Event {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String title;
+    @Column(nullable = false, length = 150)
+    private String name;
 
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 255)
     private String location;
 
-    @Column(nullable = false)
-    private String category;
-
-    @Column(nullable = false)
-    private LocalDateTime eventDate;
-
-    @Column(nullable = false)
-    private Integer totalCapacity;
-
-    @Column(nullable = false)
-    private Integer availableSeats;
+    @Column(name = "event_date", nullable = false)
+    private Instant eventDate;
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
+    @Column(name = "total_tickets", nullable = false)
+    private Integer totalTickets;
+
+    @Column(name = "available_tickets", nullable = false)
+    private Integer availableTickets;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private EventStatus status;
+    private EventStatus status = EventStatus.DRAFT;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
-    @Column(nullable = false)
-    private LocalDateTime updatedAt;
-
-    public Event() {}
-
-    // ── Getters ──────────────────────────────────────────────────────────────
-    public Long getId()                  { return id; }
-    public String getTitle()             { return title; }
-    public String getDescription()       { return description; }
-    public String getLocation()          { return location; }
-    public String getCategory()          { return category; }
-    public LocalDateTime getEventDate()  { return eventDate; }
-    public Integer getTotalCapacity()    { return totalCapacity; }
-    public Integer getAvailableSeats()   { return availableSeats; }
-    public BigDecimal getPrice()         { return price; }
-    public EventStatus getStatus()       { return status; }
-    public LocalDateTime getCreatedAt()  { return createdAt; }
-    public LocalDateTime getUpdatedAt()  { return updatedAt; }
-
-    // ── Setters ──────────────────────────────────────────────────────────────
-    public void setId(Long id)                          { this.id = id; }
-    public void setTitle(String title)                   { this.title = title; }
-    public void setDescription(String description)       { this.description = description; }
-    public void setLocation(String location)             { this.location = location; }
-    public void setCategory(String category)             { this.category = category; }
-    public void setEventDate(LocalDateTime eventDate)    { this.eventDate = eventDate; }
-    public void setTotalCapacity(Integer totalCapacity)  { this.totalCapacity = totalCapacity; }
-    public void setAvailableSeats(Integer availableSeats){ this.availableSeats = availableSeats; }
-    public void setPrice(BigDecimal price)               { this.price = price; }
-    public void setStatus(EventStatus status)            { this.status = status; }
-
-    // ── Builder ──────────────────────────────────────────────────────────────
-    public static Builder builder() { return new Builder(); }
-
-    public static class Builder {
-        private final Event event = new Event();
-
-        public Builder title(String v)              { event.title = v;           return this; }
-        public Builder description(String v)        { event.description = v;     return this; }
-        public Builder location(String v)           { event.location = v;        return this; }
-        public Builder category(String v)           { event.category = v;        return this; }
-        public Builder eventDate(LocalDateTime v)   { event.eventDate = v;       return this; }
-        public Builder totalCapacity(Integer v)     { event.totalCapacity = v;   return this; }
-        public Builder availableSeats(Integer v)    { event.availableSeats = v;  return this; }
-        public Builder price(BigDecimal v)          { event.price = v;           return this; }
-        public Builder status(EventStatus v)        { event.status = v;          return this; }
-        public Event build()                        { return event; }
+    public Event() {
     }
 
     @PrePersist
-    void prePersist() {
-        createdAt = LocalDateTime.now();
-        updatedAt  = createdAt;
-        if (status == null) status = EventStatus.DRAFT;
-        if (availableSeats == null) availableSeats = totalCapacity;
+    public void prePersist() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+
+        if (status == null) {
+            status = EventStatus.DRAFT;
+        }
+
+        if (availableTickets == null) {
+            availableTickets = totalTickets;
+        }
     }
 
-    @PreUpdate
-    void preUpdate() { updatedAt = LocalDateTime.now(); }
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
+    }
+
+    public Instant getEventDate() {
+        return eventDate;
+    }
+
+    public void setEventDate(Instant eventDate) {
+        this.eventDate = eventDate;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public void setPrice(BigDecimal price) {
+        this.price = price;
+    }
+
+    public Integer getTotalTickets() {
+        return totalTickets;
+    }
+
+    public void setTotalTickets(Integer totalTickets) {
+        this.totalTickets = totalTickets;
+    }
+
+    public Integer getAvailableTickets() {
+        return availableTickets;
+    }
+
+    public void setAvailableTickets(Integer availableTickets) {
+        this.availableTickets = availableTickets;
+    }
+
+    public EventStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(EventStatus status) {
+        this.status = status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
 }
