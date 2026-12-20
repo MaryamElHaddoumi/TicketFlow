@@ -4,15 +4,24 @@ server:
 spring:
   application:
     name: api-gateway
+
   cloud:
     gateway:
       server:
         webflux:
           routes:
+
             - id: customer-service
               uri: http://localhost:8081
               predicates:
                 - Path=/api/customers/**
+              filters:
+                - AddResponseHeader=X-Served-By, api-gateway
+
+            - id: event-service
+              uri: lb://event-service
+              predicates:
+                - Path=/api/events/**
               filters:
                 - AddResponseHeader=X-Served-By, api-gateway
 
