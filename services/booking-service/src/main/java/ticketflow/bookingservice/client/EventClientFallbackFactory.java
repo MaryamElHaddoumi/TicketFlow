@@ -12,6 +12,7 @@ public class EventClientFallbackFactory implements FallbackFactory<EventClient> 
     @Override
     public EventClient create(Throwable cause) {
         return new EventClient() {
+
             @Override
             public EventResponse getById(Long id) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -19,14 +20,9 @@ public class EventClientFallbackFactory implements FallbackFactory<EventClient> 
             }
 
             @Override
-            public void reserveSeats(Long id, int quantity) {
+            public Boolean checkAvailability(Long id, int quantity) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                        "Event service unavailable — cannot reserve seats");
-            }
-
-            @Override
-            public void releaseSeats(Long id, int quantity) {
-                // best-effort — log only, don't fail
+                        "Event service unavailable — cannot check availability");
             }
         };
     }

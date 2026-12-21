@@ -13,6 +13,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     List<Booking> findByEventId(Long eventId);
 
-    // Pour l'expiration des réservations temporaires
-    List<Booking> findByStatusAndExpiresAtBefore(BookingStatus status, LocalDateTime now);
+    List<Booking> findByStatusAndExpiresAtBefore(
+            BookingStatus status, LocalDateTime now);
 }

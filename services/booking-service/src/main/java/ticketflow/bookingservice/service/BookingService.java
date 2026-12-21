@@ -1,208 +1,188 @@
 package ticketflow.bookingservice.service;
 
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import ticketflow.bookingservice.client.EventClient;
 import ticketflow.bookingservice.client.CustomerClient;
-import ticketflow.bookingservice.dto.EventResponse;
-import ticketflow.bookingservice.dto.CustomerResponse;
 import ticketflow.bookingservice.dto.BookingRequest;
 import ticketflow.bookingservice.dto.BookingResponse;
+import ticketflow.bookingservice.dto.CustomerResponse;
+import ticketflow.bookingservice.dto.EventResponse;
 import ticketflow.bookingservice.entity.Booking;
 import ticketflow.bookingservice.entity.BookingStatus;
+import ticketflow.bookingservice.repository.BookingRepository;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Service
+@Transactional
 public class BookingService {
 
+    private final BookingRepository repository;
     private final EventClient eventClient;
     private final CustomerClient customerClient;
 
-    private final Map<Long, Booking> bookings =
-            new ConcurrentHashMap<>();
-
-    private final AtomicLong idGenerator =
-            new AtomicLong(1);
-
-    public BookingService(
-            EventClient eventClient,
-            CustomerClient customerClient) {
-
-        this.eventClient = eventClient;
+    public BookingService(BookingRepository repository,
+                          EventClient eventClient,
+                          CustomerClient customerClient) {
+        this.repository     = repository;
+        this.eventClient    = eventClient;
         this.customerClient = customerClient;
     }
 
-    // Vérifier un événement
+    // ── Lecture ──────────────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
     public EventResponse validateEvent(Long eventId) {
         return eventClient.getById(eventId);
     }
 
-    // Vérifier un client
-    public CustomerResponse validateCustomer(Long customerId) {
-        return customerClient.getById(customerId);
-    }
-
-    // Créer une réservation
-    public BookingResponse createBooking(BookingRequest request) {
-
-        validateCustomer(request.getCustomerId());
-        validateEvent(request.getEventId());
-
-        Booking booking = new Booking();
-
-        booking.setId(idGenerator.getAndIncrement());
-        booking.setCustomerId(request.getCustomerId());
-        booking.setEventId(request.getEventId());
-        booking.setQuantity(request.getQuantity());
-        booking.setStatus(BookingStatus.PENDING);
-
-        bookings.put(booking.getId(), booking);
-
-        return mapToResponse(booking);
-    }
-
-    // Afficher toutes les réservations
+    @Transactional(readOnly = true)
     public List<BookingResponse> getAllBookings() {
-
-        return bookings.values()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+        return repository.findAll().stream()
+                .map(this::mapToResponse).toList();
     }
 
-    // Rechercher une réservation par ID
+    @Transactional(readOnly = true)
     public BookingResponse getBookingById(Long id) {
-
         return mapToResponse(findBooking(id));
     }
 
-    // Afficher les réservations d'un client
-    public List<BookingResponse> getBookingsByCustomer(
-            Long customerId) {
-
-        return bookings.values()
-                .stream()
-                .filter(booking ->
-                        booking.getCustomerId().equals(customerId))
-                .map(this::mapToResponse)
-                .toList();
+    @Transactional(readOnly = true)
+    public List<BookingResponse> getBookingsByCustomer(Long customerId) {
+        return repository.findByCustomerIdOrderByCreatedAtDesc(customerId)
+                .stream().map(this::mapToResponse).toList();
     }
 
-    // Modifier une réservation
-    public BookingResponse updateBooking(
-            Long id, BookingRequest request) {
+    // ── Écriture ─────────────────────────────────────────────────────────
 
+    public BookingResponse createBooking(BookingRequest request) {
+
+        // Vérifier que le client existe
+        try {
+            customerClient.getById(request.getCustomerId());
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Customer not found: " + request.getCustomerId());
+        }
+
+        // Vérifier que l'événement est disponible
+        EventResponse event = eventClient.getById(request.getEventId());
+
+        if (!"PUBLISHED".equalsIgnoreCase(event.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Event is not available for booking");
+        }
+
+        Boolean available = eventClient.checkAvailability(
+                request.getEventId(), request.getQuantity());
+
+        if (Boolean.FALSE.equals(available)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Not enough seats available");
+        }
+
+        // Calculer le prix
+        BigDecimal unitPrice  = event.getPrice() != null
+                ? event.getPrice() : BigDecimal.ZERO;
+        BigDecimal totalPrice = unitPrice.multiply(
+                BigDecimal.valueOf(request.getQuantity()));
+
+        Booking booking = new Booking();
+        booking.setCustomerId(request.getCustomerId());
+        booking.setEventId(request.getEventId());
+        booking.setQuantity(request.getQuantity());
+        booking.setUnitPrice(unitPrice);
+        booking.setTotalPrice(totalPrice);
+        booking.setStatus(BookingStatus.PENDING);
+
+        return mapToResponse(repository.save(booking));
+    }
+
+    public BookingResponse updateBooking(Long id, BookingRequest request) {
         Booking booking = findBooking(id);
 
-        synchronized (booking) {
-
-            if (booking.getStatus() != BookingStatus.PENDING) {
-
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "La réservation ne peut plus être modifiée"
-                );
-            }
-
-            validateCustomer(request.getCustomerId());
-            validateEvent(request.getEventId());
-
-            booking.setCustomerId(request.getCustomerId());
-            booking.setEventId(request.getEventId());
-            booking.setQuantity(request.getQuantity());
-
-            return mapToResponse(booking);
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only PENDING bookings can be updated");
         }
+
+        booking.setCustomerId(request.getCustomerId());
+        booking.setEventId(request.getEventId());
+        booking.setQuantity(request.getQuantity());
+        return mapToResponse(repository.save(booking));
     }
 
-    // Confirmer une réservation
     public BookingResponse confirmBooking(Long id) {
-
         Booking booking = findBooking(id);
 
-        synchronized (booking) {
-
-            if (booking.getStatus() != BookingStatus.PENDING) {
-
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Seule une réservation en attente peut être confirmée"
-                );
-            }
-
-            booking.setStatus(BookingStatus.CONFIRMED);
-
-            return mapToResponse(booking);
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only PENDING bookings can be confirmed");
         }
+
+        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setExpiresAt(null);
+        return mapToResponse(repository.save(booking));
     }
 
-    // Annuler une réservation
     public BookingResponse cancelBooking(Long id) {
-
         Booking booking = findBooking(id);
 
-        synchronized (booking) {
-
-            if (booking.getStatus() == BookingStatus.CANCELLED) {
-
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Cette réservation est déjà annulée"
-                );
-            }
-
-            booking.setStatus(BookingStatus.CANCELLED);
-
-            return mapToResponse(booking);
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Booking is already cancelled");
         }
+
+        booking.setStatus(BookingStatus.CANCELLED);
+        return mapToResponse(repository.save(booking));
     }
 
-    // Supprimer une réservation
     public void deleteBooking(Long id) {
-
-        if (bookings.remove(id) == null) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Réservation introuvable"
-            );
+        if (!repository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Booking not found: " + id);
         }
+        repository.deleteById(id);
     }
 
-    // Rechercher une réservation
+    // ── Expiration automatique (toutes les minutes) ───────────────────────
+
+    @Scheduled(fixedDelay = 60_000)
+    public void expireStaleBookings() {
+        List<Booking> expired = repository.findByStatusAndExpiresAtBefore(
+                BookingStatus.PENDING, LocalDateTime.now());
+        expired.forEach(b -> {
+            b.setStatus(BookingStatus.CANCELLED);
+            repository.save(b);
+        });
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
     private Booking findBooking(Long id) {
-
-        Booking booking = bookings.get(id);
-
-        if (booking == null) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Réservation introuvable"
-            );
-        }
-
-        return booking;
+        return repository.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Booking not found: " + id));
     }
 
-    // Convertir Booking en BookingResponse
-    private BookingResponse mapToResponse(Booking booking) {
-
-        BookingResponse response = new BookingResponse();
-
-        response.setId(booking.getId());
-        response.setCustomerId(booking.getCustomerId());
-        response.setEventId(booking.getEventId());
-        response.setQuantity(booking.getQuantity());
-        response.setBookingDate(booking.getBookingDate());
-        response.setStatus(booking.getStatus());
-
-        return response;
+    private BookingResponse mapToResponse(Booking b) {
+        BookingResponse r = new BookingResponse();
+        r.setId(b.getId());
+        r.setCustomerId(b.getCustomerId());
+        r.setEventId(b.getEventId());
+        r.setQuantity(b.getQuantity());
+        r.setUnitPrice(b.getUnitPrice());
+        r.setTotalPrice(b.getTotalPrice());
+        r.setBookingDate(b.getBookingDate());
+        r.setExpiresAt(b.getExpiresAt());
+        r.setStatus(b.getStatus());
+        return r;
     }
 }

@@ -4,10 +4,17 @@ spring:
   cloud:
     config:
       server:
-        git:
-          uri: https://github.com/MaryamElHaddoumi/ticketflow-config.git
-          default-label: main
-          clone-on-start: false
+        # Mode natif : lit les fichiers depuis le classpath
+        # Plus fiable en dev que le mode git (pas besoin de repo externe)
+        native:
+          search-locations: classpath:/config
+        # Git conservé en commentaire pour la production
+        # git:
+        #   uri: https://github.com/MaryamElHaddoumi/ticketflow-config.git
+        #   default-label: main
+        #   clone-on-start: false
+  profiles:
+    active: native
 
 server:
   port: 8888

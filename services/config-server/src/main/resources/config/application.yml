@@ -1,0 +1,8 @@
+# Configuration par défaut pour tous les services
+# Le config-server sert ces valeurs à tous les clients
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

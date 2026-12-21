@@ -7,12 +7,12 @@ import ticketflow.bookingservice.dto.EventResponse;
 @FeignClient(name = "event-service", fallbackFactory = EventClientFallbackFactory.class)
 public interface EventClient {
 
-    @GetMapping("/api/events/internal/{id}")
+    // Catalogue public — utilisé pour vérifier qu'un événement existe et est disponible
+    @GetMapping("/api/events/{id}")
     EventResponse getById(@PathVariable("id") Long id);
 
-    @PostMapping("/api/events/internal/{id}/reserve")
-    void reserveSeats(@PathVariable("id") Long id, @RequestParam("quantity") int quantity);
-
-    @PostMapping("/api/events/internal/{id}/release")
-    void releaseSeats(@PathVariable("id") Long id, @RequestParam("quantity") int quantity);
+    // Vérification de disponibilité
+    @GetMapping("/api/events/{id}/availability")
+    Boolean checkAvailability(@PathVariable("id") Long id,
+                              @RequestParam("quantity") int quantity);
 }
