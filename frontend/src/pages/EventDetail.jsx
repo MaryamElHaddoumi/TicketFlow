@@ -12,7 +12,6 @@ function EventDetail() {
     const [error, setError]       = useState('');
     const [success, setSuccess]   = useState('');
 
-    // Formulaire de réservation
     const [quantity, setQuantity]     = useState(1);
     const [customerId, setCustomerId] = useState('');
     const [booking, setBooking]       = useState(null);
@@ -27,15 +26,12 @@ function EventDetail() {
 
     const handleBook = async (e) => {
         e.preventDefault();
-        setError('');
-        setSuccess('');
-        setBooking(null);
-
+        setError(''); setSuccess(''); setBooking(null);
         try {
             setBookingLoading(true);
             const res = await BookingService.createBooking({
                 customerId: Number(customerId),
-                eventId:    Number(id),
+                eventId: Number(id),
                 quantity
             });
             setBooking(res.data);
@@ -62,6 +58,11 @@ function EventDetail() {
         </div>
     );
 
+    // Champs normalisés (event-service de ta copine utilise name/availableTickets)
+    const title      = event.name   ?? event.title   ?? '—';
+    const available  = event.availableTickets ?? event.availableSeats ?? 0;
+    const dateStr    = event.eventDate ? new Date(event.eventDate).toLocaleString('fr-FR') : '—';
+
     return (
         <div className="container py-5">
 
@@ -77,10 +78,12 @@ function EventDetail() {
                     <div className="card border-0 shadow-sm">
                         <div className="card-body p-4">
                             <div className="d-flex gap-2 mb-3">
-                                <span className="badge bg-light text-dark border">{event.category}</span>
+                                <span className="badge bg-light text-dark border">
+                                    {event.location}
+                                </span>
                                 <span className="badge bg-success">Disponible</span>
                             </div>
-                            <h2 className="fw-bold">{event.title}</h2>
+                            <h2 className="fw-bold">{title}</h2>
                             {event.description && (
                                 <p className="text-muted mt-3">{event.description}</p>
                             )}
@@ -88,7 +91,7 @@ function EventDetail() {
                             <div className="row g-3 mt-1">
                                 <div className="col-6">
                                     <p className="mb-1 text-muted small">Date</p>
-                                    <strong>{new Date(event.eventDate).toLocaleString('fr-FR')}</strong>
+                                    <strong>{dateStr}</strong>
                                 </div>
                                 <div className="col-6">
                                     <p className="mb-1 text-muted small">Lieu</p>
@@ -96,8 +99,8 @@ function EventDetail() {
                                 </div>
                                 <div className="col-6">
                                     <p className="mb-1 text-muted small">Places disponibles</p>
-                                    <strong className={event.availableSeats < 10 ? 'text-danger' : ''}>
-                                        {event.availableSeats}
+                                    <strong className={available < 10 ? 'text-danger' : ''}>
+                                        {available}
                                     </strong>
                                 </div>
                                 <div className="col-6">
@@ -123,9 +126,7 @@ function EventDetail() {
                                     <i className="bi bi-check-circle-fill me-1"></i>{success}
                                 </div>
                             )}
-                            {error && (
-                                <div className="alert alert-danger small">{error}</div>
-                            )}
+                            {error && <div className="alert alert-danger small">{error}</div>}
 
                             {booking ? (
                                 <div>
@@ -155,8 +156,9 @@ function EventDetail() {
                                     <div className="mb-4">
                                         <label className="form-label">Nombre de places</label>
                                         <input type="number" className="form-control"
-                                            value={quantity} onChange={e => setQuantity(Number(e.target.value))}
-                                            min="1" max={Math.min(10, event.availableSeats)} required />
+                                            value={quantity}
+                                            onChange={e => setQuantity(Number(e.target.value))}
+                                            min="1" max={Math.min(10, available)} required />
                                         <div className="form-text">
                                             Total estimé : <strong>{(event.price * quantity).toFixed(2)} €</strong>
                                         </div>

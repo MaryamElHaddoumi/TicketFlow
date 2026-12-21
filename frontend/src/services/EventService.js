@@ -4,24 +4,20 @@ const API_URL = '/api/events';
 
 class EventService {
 
-    // Catalogue public paginé
-    getPublishedEvents(page = 0, size = 20) {
-        return axios.get(API_URL, { params: { page, size } });
+    getPublishedEvents() {
+        return axios.get(API_URL);
     }
 
-    // Recherche avancée
-    searchEvents({ keyword, category, location, minPrice, maxPrice, from, to, page = 0, size = 20 } = {}) {
+    searchEvents({ keyword, page = 0, size = 20 } = {}) {
         return axios.get(`${API_URL}/search`, {
-            params: { keyword, category, location, minPrice, maxPrice, from, to, page, size }
+            params: { keyword }
         });
     }
 
-    // Fiche événement
     getEventById(id) {
         return axios.get(`${API_URL}/${id}`);
     }
 
-    // Administration
     createEvent(event) {
         return axios.post(API_URL, event);
     }
@@ -31,11 +27,20 @@ class EventService {
     }
 
     publishEvent(id) {
-        return axios.post(`${API_URL}/${id}/publish`);
+        return axios.patch(`${API_URL}/${id}/publish`);
     }
 
     closeEvent(id) {
-        return axios.post(`${API_URL}/${id}/close`);
+        return axios.patch(`${API_URL}/${id}/close`);
+    }
+
+    checkAvailability(id, quantity) {
+        return axios.get(`${API_URL}/${id}/availability`, { params: { quantity } });
+    }
+
+    // Admin
+    getAllEventsAdmin() {
+        return axios.get(`${API_URL}/admin`);
     }
 }
 

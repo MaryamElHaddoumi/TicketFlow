@@ -38,14 +38,19 @@ function EventCatalog() {
         try {
             setLoading(true);
             setError('');
-            const params = { keyword: keyword || undefined, category: category || undefined,
-                             location: location || undefined, minPrice: minPrice || undefined,
-                             maxPrice: maxPrice || undefined, page: p, size: 12 };
-            const res = await (keyword || category || location || minPrice || maxPrice
-                ? EventService.searchEvents(params)
-                : EventService.getPublishedEvents(p, 12));
-            setEvents(res.data.content ?? []);
-            setTotal(res.data.totalPages ?? 1);
+            let res;
+            if (keyword || category || location || minPrice || maxPrice) {
+                // Recherche par mot-clé (endpoint /search de ta copine)
+                res = await EventService.searchEvents({ keyword: keyword || location || category });
+                setEvents(Array.isArray(res.data) ? res.data : (res.data.content ?? []));
+                setTotal(1);
+            } else {
+                // Catalogue public — retourne une List directement
+                res = await EventService.getPublishedEvents();
+                const data = Array.isArray(res.data) ? res.data : (res.data.content ?? []);
+                setEvents(data);
+                setTotal(res.data.totalPages ?? 1);
+            }
             setPage(p);
         } catch {
             setError('Impossible de charger les événements.');
@@ -129,21 +134,21 @@ function EventCatalog() {
                             <div className="card border-0 shadow-sm h-100">
                                 <div className="card-body d-flex flex-column">
                                     <div className="d-flex justify-content-between align-items-start mb-2">
-                                        <span className="badge bg-light text-dark border">{ev.category}</span>
+                                        <span className="badge bg-light text-dark border">{ev.location}</span>
                                         <StatusBadge status={ev.status} />
                                     </div>
-                                    <h5 className="fw-bold">{ev.title}</h5>
+                                    <h5 className="fw-bold">{ev.name}</h5>
                                     <p className="text-muted small mb-1">
                                         <i className="bi bi-geo-alt me-1"></i>{ev.location}
                                     </p>
                                     <p className="text-muted small mb-3">
                                         <i className="bi bi-calendar3 me-1"></i>
-                                        {new Date(ev.eventDate).toLocaleString('fr-FR')}
+                                        {ev.eventDate ? new Date(ev.eventDate).toLocaleString('fr-FR') : '—'}
                                     </p>
                                     <div className="d-flex justify-content-between align-items-center mt-auto">
                                         <div>
                                             <strong className="text-primary fs-5">{ev.price} €</strong>
-                                            <div className="text-muted small">{ev.availableSeats} places</div>
+                                            <div className="text-muted small">{ev.availableTickets} places</div>
                                         </div>
                                         <button
                                             className="btn btn-primary btn-sm"
