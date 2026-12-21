@@ -267,31 +267,24 @@ services:
       start_period: 45s
 
   event-service:
-    # ⚠️  Implémentation assurée par la copine responsable de l'event-service.
-    #     Décommenter ce bloc une fois sa PR mergée dans main.
-    #
-    # build:
-    #   context: ..
-    #   dockerfile: services/event-service/Dockerfile
-    # container_name: event-service
-    # ports:
-    #   - "8083:8083"
-    # environment:
-    #   DB_HOST: postgres-events
-    #   DB_USER: ticketflow
-    #   DB_PASSWORD: ticketflow
-    #   EUREKA_URL: http://discovery-server:8761/eureka/
-    # depends_on:
-    #   postgres-events:
-    #     condition: service_healthy
-    #   discovery-server:
-    #     condition: service_healthy
-    # networks:
-    #   - ticketflow-network
-    image: hello-world  # placeholder — remplacer par le vrai service
-    container_name: event-service-placeholder
-    profiles:
-      - disabled
+    build:
+      context: ..
+      dockerfile: services/event-service/Dockerfile
+    container_name: event-service
+    ports:
+      - "8083:8083"
+    environment:
+      EVENT_DB_URL: jdbc:postgresql://postgres-events:5432/ticketflow_events
+      EVENT_DB_USERNAME: ticketflow
+      EVENT_DB_PASSWORD: ticketflow
+      EUREKA_URL: http://discovery-server:8761/eureka/
+    depends_on:
+      postgres-events:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    networks:
+      - ticketflow-network
 
   booking-service:
     build:
