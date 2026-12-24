@@ -1,7 +1,9 @@
 import CustomerList from './pages/CustomerList';
+import Bookings from './pages/Bookings';
 import './App.css';
 
 function App() {
+  const bookings = window.location.pathname === '/bookings';
 
   return (
       <>
@@ -10,9 +12,12 @@ function App() {
                     <i className="bi bi-ticket-perforated me-2"></i>
                     TicketFlow
                 </span>
+                <a className="btn btn-outline-light" href={bookings ? '/' : '/bookings'}>
+                  {bookings ? 'Clients' : 'Réservations'}
+                </a>
         </nav>
 
-        <CustomerList />
+        {bookings ? <Bookings /> : <CustomerList />}
       </>
   );
 }

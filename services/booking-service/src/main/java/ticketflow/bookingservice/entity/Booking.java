@@ -37,6 +37,12 @@ public class Booking {
     @Column(name = "idempotency_key", unique = true, length = 64)
     private String idempotencyKey;
 
+    @Column(name = "event_hold_id", length = 36)
+    private String eventHoldId;
+
+    public String getEventHoldId() { return eventHoldId; }
+    public void setEventHoldId(String id) { this.eventHoldId = id; }
+
     @PrePersist
     protected void prePersist() {
         createdAt = LocalDateTime.now();

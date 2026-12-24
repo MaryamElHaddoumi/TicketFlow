@@ -18,13 +18,13 @@ public class PaymentClientFallback implements PaymentClient {
     private static final Logger log = LoggerFactory.getLogger(PaymentClientFallback.class);
 
     @Override
-    public PaymentResponse initiatePayment(PaymentRequest request) {
+    public PaymentResponse initiatePayment(PaymentRequest request, String authorization) {
         log.warn("payment-service indisponible — circuit ouvert pour bookingId={}",
-                request.getBookingId());
+                request.bookingId());
         PaymentResponse fallback = new PaymentResponse();
-        fallback.setBookingId(request.getBookingId());
-        fallback.setAmount(request.getAmount());
-        fallback.setPaymentMethod(request.getPaymentMethod());
+        fallback.setBookingId(request.bookingId());
+        fallback.setAmount(request.amount());
+
         fallback.setStatus("PENDING");
         return fallback;
     }

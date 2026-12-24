@@ -27,6 +27,7 @@ public class BookingRequest {
      * Si absente, le service en génère une automatiquement.
      */
     @Schema(description = "Clé d'idempotence (optionnelle)", example = "uuid-abc-123")
+    @jakarta.validation.constraints.Size(max = 64)
     private String idempotencyKey;
 
     public BookingRequest() {}

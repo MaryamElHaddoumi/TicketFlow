@@ -21,13 +21,14 @@ import ticketflow.bookingservice.dto.PaymentResponse;
  * un fallback (statut PENDING_PAYMENT conservé).
  *
  * Contrat attendu (à confirmer avec l'équipe payment-service) :
- *   Request  : { bookingId, amount, paymentMethod }
- *   Response : { id, bookingId, amount, paymentMethod, status, createdAt }
+ *   Request  : { bookingId, amount, currency, idempotencyKey, simulationResult }
+ *   Response : { id, bookingId, amount, currency, idempotencyKey, simulationResult, status, createdAt }
  *   status   : "SUCCESS" | "FAILED" | "PENDING"
  */
 @FeignClient(name = "payment-service", fallback = PaymentClientFallback.class)
 public interface PaymentClient {
 
     @PostMapping("/api/payments")
-    PaymentResponse initiatePayment(@RequestBody PaymentRequest request);
+    PaymentResponse initiatePayment(@RequestBody PaymentRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader("Authorization") String authorization);
 }

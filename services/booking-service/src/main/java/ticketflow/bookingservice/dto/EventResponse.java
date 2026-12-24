@@ -11,7 +11,7 @@ public class EventResponse {
     private Long id;
     private String name;
     private String location;
-    private java.time.LocalDateTime eventDate;
+    private java.time.Instant eventDate;
     private BigDecimal price;
     private Integer totalTickets;
     private Integer availableTickets;
@@ -24,7 +24,7 @@ public class EventResponse {
     }
 
     public EventResponse(Long id, String name, String location,
-                         java.time.LocalDateTime eventDate,
+                         java.time.Instant eventDate,
                          BigDecimal price, Integer totalTickets,
                          Integer availableTickets) {
         this.id               = id;
@@ -45,8 +45,8 @@ public class EventResponse {
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
 
-    public java.time.LocalDateTime getEventDate() { return eventDate; }
-    public void setEventDate(java.time.LocalDateTime eventDate) { this.eventDate = eventDate; }
+    public java.time.Instant getEventDate() { return eventDate; }
+    public void setEventDate(java.time.Instant eventDate) { this.eventDate = eventDate; }
 
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }

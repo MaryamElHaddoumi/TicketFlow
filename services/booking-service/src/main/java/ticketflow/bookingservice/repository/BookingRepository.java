@@ -24,6 +24,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     Optional<Booking> findByIdempotencyKey(String idempotencyKey);
 
     /** Used by the expiration scheduler. */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "INSERT INTO booking_event_lock(event_id) VALUES (:id) ON DUPLICATE KEY UPDATE event_id = :id", nativeQuery = true)
+    void lockEvent(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Booking> findByStatusAndExpiresAtBefore(BookingStatus status, LocalDateTime dateTime);
 
     /** Pessimistic write lock to prevent double-booking. */

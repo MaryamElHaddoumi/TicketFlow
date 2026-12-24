@@ -31,7 +31,12 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(BookingNotModifiableException.class)
-    public ResponseEntity<Map<String, Object>> handleConflict(BookingNotModifiableException ex) {
+    public ResponseEntity<Map<String, Object>> handleNotModifiable(BookingNotModifiableException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidStatusTransitionException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidTransition(InvalidStatusTransitionException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage());
     }
 
@@ -45,7 +50,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getMessage());
     }
 
-    // ── Feign : ressource introuvable dans un autre service ──────────────────
+    @ExceptionHandler(EventDataUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleEventData(EventDataUnavailableException ex) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+    }
+
+    // ── Feign : ressource introuvable ─────────────────────────────────────────
 
     @ExceptionHandler(FeignException.NotFound.class)
     public ResponseEntity<Map<String, Object>> handleFeignNotFound(FeignException.NotFound ex) {
@@ -62,8 +72,6 @@ public class GlobalExceptionHandler {
                 "Microservice temporairement indisponible. Veuillez réessayer.");
     }
 
-    // ── Autres erreurs Feign ──────────────────────────────────────────────────
-
     @ExceptionHandler(FeignException.class)
     public ResponseEntity<Map<String, Object>> handleFeign(FeignException ex) {
         log.error("Erreur Feign status={} : {}", ex.status(), ex.getMessage());
@@ -71,7 +79,7 @@ public class GlobalExceptionHandler {
                 "Erreur de communication avec un microservice distant");
     }
 
-    // ── ResponseStatusException (compatibilité ascendante) ───────────────────
+    // ── ResponseStatusException (compatibilité) ──────────────────────────────
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleStatus(ResponseStatusException ex) {
@@ -85,19 +93,15 @@ public class GlobalExceptionHandler {
     // ── Validation des champs ─────────────────────────────────────────────────
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidation(
-            MethodArgumentNotValidException ex) {
-
+    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> fieldErrors = new HashMap<>();
         ex.getBindingResult().getFieldErrors()
                 .forEach(err -> fieldErrors.put(err.getField(), err.getDefaultMessage()));
-
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now());
         body.put("status", 400);
         body.put("message", "Données invalides");
         body.put("errors", fieldErrors);
-
         return ResponseEntity.badRequest().body(body);
     }
 
