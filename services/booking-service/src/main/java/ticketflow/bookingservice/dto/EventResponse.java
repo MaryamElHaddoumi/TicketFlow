@@ -1,35 +1,59 @@
 package ticketflow.bookingservice.dto;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 
+/**
+ * Réponse renvoyée par l'event-service.
+ * Champs alignés sur le schéma SQL TicketFlow_Event.sql.
+ */
 public class EventResponse {
 
     private Long id;
     private String name;
     private String location;
-    private Instant eventDate;
+    private java.time.Instant eventDate;
     private BigDecimal price;
     private Integer totalTickets;
     private Integer availableTickets;
-    private String status;
 
     public EventResponse() {}
 
-    public Long getId()                    { return id; }
-    public void setId(Long id)             { this.id = id; }
-    public String getName()                { return name; }
-    public void setName(String name)       { this.name = name; }
-    public String getLocation()            { return location; }
-    public void setLocation(String l)      { this.location = l; }
-    public Instant getEventDate()          { return eventDate; }
-    public void setEventDate(Instant d)    { this.eventDate = d; }
-    public BigDecimal getPrice()           { return price; }
-    public void setPrice(BigDecimal p)     { this.price = p; }
-    public Integer getTotalTickets()       { return totalTickets; }
-    public void setTotalTickets(Integer t) { this.totalTickets = t; }
-    public Integer getAvailableTickets()   { return availableTickets; }
-    public void setAvailableTickets(Integer a) { this.availableTickets = a; }
-    public String getStatus()              { return status; }
-    public void setStatus(String s)        { this.status = s; }
+    // Constructor used by tests & mappers
+    public EventResponse(Long id) {
+        this.id = id;
+    }
+
+    public EventResponse(Long id, String name, String location,
+                         java.time.Instant eventDate,
+                         BigDecimal price, Integer totalTickets,
+                         Integer availableTickets) {
+        this.id               = id;
+        this.name             = name;
+        this.location         = location;
+        this.eventDate        = eventDate;
+        this.price            = price;
+        this.totalTickets     = totalTickets;
+        this.availableTickets = availableTickets;
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getLocation() { return location; }
+    public void setLocation(String location) { this.location = location; }
+
+    public java.time.Instant getEventDate() { return eventDate; }
+    public void setEventDate(java.time.Instant eventDate) { this.eventDate = eventDate; }
+
+    public BigDecimal getPrice() { return price; }
+    public void setPrice(BigDecimal price) { this.price = price; }
+
+    public Integer getTotalTickets() { return totalTickets; }
+    public void setTotalTickets(Integer totalTickets) { this.totalTickets = totalTickets; }
+
+    public Integer getAvailableTickets() { return availableTickets; }
+    public void setAvailableTickets(Integer availableTickets) { this.availableTickets = availableTickets; }
 }

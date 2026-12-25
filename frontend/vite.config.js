@@ -6,7 +6,11 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // Tout /api passe par l'API Gateway Docker sur le port 8080
+      '/api/bookings': {
+        target: process.env.BOOKING_DEV_PROXY || 'http://localhost:8080',
+        changeOrigin: true
+      },
+      // Other services continue through the shared API Gateway.
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,

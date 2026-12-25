@@ -12,65 +12,71 @@ public class Booking {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(name = "customer_id", nullable = false)
     private Long customerId;
 
-    @Column(nullable = false)
+    @Column(name = "event_id", nullable = false)
     private Long eventId;
 
     @Column(nullable = false)
     private Integer quantity;
 
-    @Column(precision = 10, scale = 2)
-    private BigDecimal unitPrice;
-
-    @Column(precision = 10, scale = 2)
+    @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalPrice;
 
-    @Column(nullable = false)
-    private LocalDateTime bookingDate;
-
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30)
     private BookingStatus status;
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "expires_at")
     private LocalDateTime expiresAt;
 
-    public Booking() {}
+    @Column(name = "idempotency_key", unique = true, length = 64)
+    private String idempotencyKey;
+
+    @Column(name = "event_hold_id", length = 36)
+    private String eventHoldId;
+
+    public String getEventHoldId() { return eventHoldId; }
+    public void setEventHoldId(String id) { this.eventHoldId = id; }
 
     @PrePersist
-    public void prePersist() {
-        LocalDateTime now = LocalDateTime.now();
-        if (createdAt == null)   createdAt   = now;
-        if (bookingDate == null) bookingDate  = now;
-        if (status == null)      status       = BookingStatus.PENDING;
-        // expiration 15 minutes après création
-        if (expiresAt == null && status == BookingStatus.PENDING) {
-            expiresAt = now.plusMinutes(15);
+    protected void prePersist() {
+        createdAt = LocalDateTime.now();
+        if (status == null) {
+            status = BookingStatus.PENDING_PAYMENT;
         }
     }
 
-    // ── Getters / Setters ─────────────────────────────────────────────────
-    public Long getId()                        { return id; }
-    public void setId(Long id)                 { this.id = id; }
-    public Long getCustomerId()                { return customerId; }
-    public void setCustomerId(Long v)          { this.customerId = v; }
-    public Long getEventId()                   { return eventId; }
-    public void setEventId(Long v)             { this.eventId = v; }
-    public Integer getQuantity()               { return quantity; }
-    public void setQuantity(Integer v)         { this.quantity = v; }
-    public BigDecimal getUnitPrice()           { return unitPrice; }
-    public void setUnitPrice(BigDecimal v)     { this.unitPrice = v; }
-    public BigDecimal getTotalPrice()          { return totalPrice; }
-    public void setTotalPrice(BigDecimal v)    { this.totalPrice = v; }
-    public LocalDateTime getBookingDate()      { return bookingDate; }
-    public void setBookingDate(LocalDateTime v){ this.bookingDate = v; }
-    public BookingStatus getStatus()           { return status; }
-    public void setStatus(BookingStatus v)     { this.status = v; }
-    public LocalDateTime getCreatedAt()        { return createdAt; }
-    public LocalDateTime getExpiresAt()        { return expiresAt; }
-    public void setExpiresAt(LocalDateTime v)  { this.expiresAt = v; }
+    // --- Getters & Setters ---
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Long getCustomerId() { return customerId; }
+    public void setCustomerId(Long customerId) { this.customerId = customerId; }
+
+    public Long getEventId() { return eventId; }
+    public void setEventId(Long eventId) { this.eventId = eventId; }
+
+    public Integer getQuantity() { return quantity; }
+    public void setQuantity(Integer quantity) { this.quantity = quantity; }
+
+    public BigDecimal getTotalPrice() { return totalPrice; }
+    public void setTotalPrice(BigDecimal totalPrice) { this.totalPrice = totalPrice; }
+
+    public BookingStatus getStatus() { return status; }
+    public void setStatus(BookingStatus status) { this.status = status; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDateTime getExpiresAt() { return expiresAt; }
+    public void setExpiresAt(LocalDateTime expiresAt) { this.expiresAt = expiresAt; }
+
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
 }

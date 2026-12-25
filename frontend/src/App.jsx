@@ -6,6 +6,7 @@ import PaymentForm    from './pages/PaymentForm';
 import PaymentHistory from './pages/PaymentHistory';
 import AdminRefund    from './pages/AdminRefund';
 import MyBookings     from './pages/MyBookings';
+import Bookings       from './pages/Bookings';
 import MyTickets      from './pages/MyTickets';
 import './App.css';
 
@@ -43,6 +44,13 @@ function App() {
                             <NavLink to="/my-bookings" className={({ isActive }) =>
                                 'nav-link px-3 py-2 rounded' + (isActive ? ' active fw-semibold' : '')}>
                                 <i className="bi bi-ticket me-1"></i>Mes réservations
+                            </NavLink>
+                        </li>
+
+                        <li className="nav-item">
+                            <NavLink to="/bookings" className={({ isActive }) =>
+                                'nav-link px-3 py-2 rounded' + (isActive ? ' active fw-semibold' : '')}>
+                                <i className="bi bi-ticket-perforated me-1"></i>Booking
                             </NavLink>
                         </li>
 
@@ -91,6 +99,7 @@ function App() {
                 <Route path="/events"          element={<EventCatalog />}  />
                 <Route path="/events/:id"      element={<EventDetail />}   />
                 <Route path="/my-bookings"     element={<MyBookings />}    />
+                <Route path="/bookings"        element={<Bookings />}      />
                 <Route path="/my-tickets"      element={<MyTickets />}     />
                 <Route path="/pay"             element={<PaymentForm />}   />
                 <Route path="/payments"        element={<PaymentHistory />} />

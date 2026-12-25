@@ -1,18 +1,31 @@
 package ticketflow.bookingservice.client;
 
 import org.springframework.cloud.openfeign.FeignClient;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
 import ticketflow.bookingservice.dto.EventResponse;
 
-@FeignClient(name = "event-service", fallbackFactory = EventClientFallbackFactory.class)
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import java.time.Instant;
+
+@FeignClient(name = "event-service")
 public interface EventClient {
 
-    // Catalogue public — utilisé pour vérifier qu'un événement existe et est disponible
     @GetMapping("/api/events/{id}")
     EventResponse getById(@PathVariable("id") Long id);
 
-    // Vérification de disponibilité
-    @GetMapping("/api/events/{id}/availability")
-    Boolean checkAvailability(@PathVariable("id") Long id,
-                              @RequestParam("quantity") int quantity);
+    record HoldRequest(String reservationId, int quantity) {}
+    record Hold(String reservationId, String status, Instant expiresAt) {}
+
+    @PostMapping("/api/events/{id}/hold")
+    Hold hold(@PathVariable("id") Long id, @RequestBody HoldRequest request);
+
+    @PostMapping("/api/events/{id}/confirm")
+    Hold confirm(@PathVariable("id") Long id, @RequestParam("reservationId") String reservationId);
+
+    @PostMapping("/api/events/{id}/release")
+    Hold release(@PathVariable("id") Long id, @RequestParam("reservationId") String reservationId);
 }
