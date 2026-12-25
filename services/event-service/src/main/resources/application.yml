@@ -6,10 +6,10 @@ spring:
     name: event-service
 
   datasource:
-    url: ${EVENT_DB_URL:jdbc:postgresql://127.0.0.1:5432/event_db}
-    username: ${EVENT_DB_USERNAME:postgres}
+    url: ${EVENT_DB_URL:jdbc:mysql://127.0.0.1:3306/event_db}
+    username: ${EVENT_DB_USERNAME:root}
     password: ${EVENT_DB_PASSWORD}
-    driver-class-name: org.postgresql.Driver
+    driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
     hibernate:
