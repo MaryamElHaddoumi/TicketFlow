@@ -14,7 +14,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false
     open-in-view: false
     properties:
       hibernate:
@@ -22,10 +22,16 @@ spring:
         jdbc:
           time_zone: UTC
 
+  flyway:
+    enabled: true
+    locations: classpath:db/mysql
+    baseline-on-migrate: false
+    validate-on-migrate: true
+
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
     register-with-eureka: true
     fetch-registry: true
 
