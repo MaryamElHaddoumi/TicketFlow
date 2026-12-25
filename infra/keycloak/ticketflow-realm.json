@@ -1,0 +1,70 @@
+{
+  "realm": "ticketflow",
+  "enabled": true,
+  "displayName": "TicketFlow",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "roles": {
+    "realm": [
+      { "name": "USER",  "description": "Standard customer" },
+      { "name": "ADMIN", "description": "Platform administrator" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ticketflow-app",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "redirectUris": ["http://localhost:5173/*", "http://localhost:8080/*"],
+      "webOrigins": ["http://localhost:5173", "http://localhost:8080"],
+      "protocolMappers": [
+        {
+          "name": "customerId-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "customerId",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "customerId",
+            "jsonType.label": "long"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "user1",
+      "firstName": "Demo",
+      "lastName": "User",
+      "email": "user1@ticketflow.local",
+      "emailVerified": true,
+      "enabled": true,
+      "requiredActions": [],
+      "attributes": {
+        "customerId": ["1"]
+      },
+      "credentials": [{ "type": "password", "value": "password", "temporary": false }],
+      "realmRoles": ["USER"]
+    },
+    {
+      "username": "admin1",
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "email": "admin1@ticketflow.local",
+      "emailVerified": true,
+      "enabled": true,
+      "requiredActions": [],
+      "attributes": {
+        "customerId": ["2"]
+      },
+      "credentials": [{ "type": "password", "value": "password", "temporary": false }],
+      "realmRoles": ["USER", "ADMIN"]
+    }
+  ]
+}

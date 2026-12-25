@@ -1,0 +1,15 @@
+# Réservations
+
+Depuis la racine, lancer `mvn -B -f services/booking-service/pom.xml verify` avec Java 21 et Docker. Les tests automatisés utilisent H2 et MariaDB. Le profil PostgreSQL est vérifié séparément avec les services de l'équipe.
+
+Dans `frontend`, lancer `npm ci`, puis `npm run test:booking` avec Chrome installé. Le test utilise le port 5197 et simule Keycloak et les réponses HTTP. Pour accéder au formulaire, lancer `npm run dev` et ouvrir `/bookings`. Le proxy Vite envoie les appels à la passerelle sur le port 8080.
+
+## Configuration de l'intégration
+
+- Activer le profil Spring `secure` et définir `KEYCLOAK_ISSUER`. Le jeton doit contenir un rôle de royaume USER ou ADMIN et un attribut `customerId` numérique pour la page React. Utiliser un client public PKCE autorisant la redirection vers la page. Les variables Vite sont `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM` et `VITE_KEYCLOAK_CLIENT`.
+- Avec les services de main au commit `d2bb72a`, choisir `SPRING_PROFILES_ACTIVE=secure,postgres`. Utiliser `DB_HOST=postgres-bookings` et `DB_PORT=5432` dans le réseau Compose, ou localhost et 5434 depuis l'hôte. La base est `ticketflow_bookings`. Fournir `DB_USER`, `DB_PASSWORD` et `EUREKA_URL`. Le profil reprend la V1 PostgreSQL de main puis applique la V2. La V2 convertit PENDING en PENDING_PAYMENT. Vérifier les anciennes réservations sans date d'expiration avant déploiement.
+- Le profil postgres active les blocages Event. Event doit exposer le prix, le stock et les opérations hold, confirm et release. Les places bloquées sont déjà déduites par Event. Pour changer une réservation bloquée, annuler puis réserver de nouveau. La modification en place est refusée.
+- Sans profil postgres, la configuration historique utilise MariaDB et les migrations V1 à V4. Le stock est alors géré localement par défaut. Une base créée par l'ancien script de documentation nécessite une adaptation. Tester `src/main/resources/db/legacy/upgrade_team_schema.sql` sur une copie du schéma historique puis établir explicitement la référence Flyway V1 avant les autres migrations. Ne pas appliquer ce script à une base déjà gérée par Flyway.
+- Le client React par défaut est `ticketflow-app` sur le port 8190. Le jeton de l'utilisateur est transmis à Customer et Payment. Utiliser `BOOKING_DEV_PROXY` pour cibler une autre Gateway depuis Vite et `BOOKING_CUSTOMER_URL` uniquement pour cibler une instance précise de Customer.
+- Payment utilise son fournisseur SIMULATED. `BOOKING_SIMULATIONRESULT` vaut PENDING par défaut. Pour tester une confirmation sur un environnement de démonstration, utiliser SUCCESS avant de créer un nouveau paiement. La clé de paiement reste stable par réservation. Aligner `BOOKING_CURRENCY` et `VITE_BOOKING_CURRENCY` (MAD par défaut).
+- Définir `KAFKA_ENABLED=true` et `KAFKA_BOOTSTRAP_SERVERS` pour publier sur `booking.events`. Sans activation, les événements restent dans la table outbox. La livraison peut produire des doublons en cas de reprise. Après cinq échecs, vérifier les entrées FAILED.

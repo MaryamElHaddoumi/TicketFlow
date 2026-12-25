@@ -1,0 +1,16 @@
+# Configuration spécifique au payment-service
+# Surcharge les valeurs de application.yml du service
+
+payment:
+  booking-validation:
+    enabled: false
+  kafka:
+    topic: payment-events
+    enabled: ${PAYMENT_KAFKA_ENABLED:true}
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:http://keycloak:8080/realms/ticketflow}
