@@ -86,6 +86,12 @@
   padding: 10px 20px;
 }
 
+.btn-outline-warning {
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 500;
+}
+
 .btn-light {
   border-radius: 8px;
   padding: 10px 20px;

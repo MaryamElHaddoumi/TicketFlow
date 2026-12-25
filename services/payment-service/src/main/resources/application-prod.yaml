@@ -1,0 +1,15 @@
+# Production profile overrides (Cahier des charges §7.2 & §8.2)
+payment:
+  simulation:
+    enabled: false
+  kafka:
+    enabled: true
+  booking-validation:
+    enabled: true
+  webhook:
+    secret: "${PAYMENT_WEBHOOK_SECRET}"
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
