@@ -295,14 +295,17 @@ services:
     ports:
       - "8084:8084"
     environment:
-      SPRING_PROFILES_ACTIVE: mysql
+      SPRING_PROFILES_ACTIVE: mysql,secure
       DB_HOST: mysql-bookings
       DB_PORT: 3306
       DB_NAME: booking_db
       DB_USER: ${DB_USER:-ticketflow}
       DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
+      KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       EUREKA_URL: http://discovery-server:8761/eureka/
+      KEYCLOAK_ISSUER: http://localhost:8190/realms/ticketflow
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/ticketflow/protocol/openid-connect/certs
     depends_on:
       mysql-bookings:
         condition: service_healthy
