@@ -20,6 +20,9 @@ spring:
     show-sql: false
     open-in-view: false
 
+  flyway:
+    enabled: false
+
   cloud:
     config:
       enabled: ${CONFIG_ENABLED:false}

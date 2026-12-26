@@ -1,18 +1,12 @@
 -- TicketFlow - Customer Service
+-- MySQL 8.0
 
 CREATE DATABASE IF NOT EXISTS customer_db
-DEFAULT CHARACTER SET utf8mb4;
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_0900_ai_ci;
 
 USE customer_db;
 
-CREATE TABLE IF NOT EXISTS customers (
-                                         id BIGINT NOT NULL AUTO_INCREMENT,
-                                         first_name VARCHAR(255) NOT NULL,
-    last_name VARCHAR(255) NOT NULL,
-    email VARCHAR(255) NOT NULL,
-    phone VARCHAR(255) NULL,
-    created_at DATETIME(6) NOT NULL,
-
-    PRIMARY KEY (id),
-    CONSTRAINT email_UNIQUE UNIQUE (email)
-    ) ENGINE=InnoDB;
+-- La table customers est creee automatiquement par Flyway.
+-- V1 : creation de la table, contraintes et index.
+-- Demarrer customer-service avec le profil mysql.

@@ -31,24 +31,24 @@ services:
 
   # ── Bases de données métier ────────────────────────────────────────────────
 
-  postgres-customers:
-    image: postgres:16-alpine
-    container_name: postgres-customers
+  mysql-customers:
+    image: mysql:8.0
+    container_name: mysql-customers
     environment:
-      POSTGRES_DB: ticketflow_customers
-      POSTGRES_USER: ticketflow
-      POSTGRES_PASSWORD: ticketflow
-    ports:
-      - "5432:5432"
+      MYSQL_DATABASE: customer_db
+      MYSQL_USER: ${DB_USER:-ticketflow}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-ticketflow}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     volumes:
-      - pgdata-customers:/var/lib/postgresql/data
+      - mysqldata-customers-flyway:/var/lib/mysql
     networks:
       - ticketflow-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_customers"]
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" --password=\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
 
   mysql-events:
     image: mysql:8.0
@@ -69,62 +69,62 @@ services:
       retries: 10
       start_period: 30s
 
-  postgres-bookings:
-    image: postgres:16-alpine
-    container_name: postgres-bookings
+  mysql-bookings:
+    image: mysql:8.0
+    container_name: mysql-bookings
     environment:
-      POSTGRES_DB: ticketflow_bookings
-      POSTGRES_USER: ticketflow
-      POSTGRES_PASSWORD: ticketflow
-    ports:
-      - "5434:5432"
+      MYSQL_DATABASE: booking_db
+      MYSQL_USER: ${DB_USER:-ticketflow}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-ticketflow}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     volumes:
-      - pgdata-bookings:/var/lib/postgresql/data
+      - mysqldata-bookings:/var/lib/mysql
     networks:
       - ticketflow-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_bookings"]
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" --password=\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
 
-  postgres-payments:
-    image: postgres:16-alpine
-    container_name: postgres-payments
+  mysql-payments:
+    image: mysql:8.0
+    container_name: mysql-payments
     environment:
-      POSTGRES_DB: ticketflow_payments
-      POSTGRES_USER: ticketflow
-      POSTGRES_PASSWORD: ticketflow
-    ports:
-      - "5435:5432"
+      MYSQL_DATABASE: payment_db
+      MYSQL_USER: ${DB_USER:-ticketflow}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-ticketflow}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     volumes:
-      - pgdata-payments:/var/lib/postgresql/data
+      - mysqldata-payments-flyway:/var/lib/mysql
     networks:
       - ticketflow-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_payments"]
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" --password=\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
 
-  postgres-tickets:
-    image: postgres:16-alpine
-    container_name: postgres-tickets
+  mysql-tickets:
+    image: mysql:8.0
+    container_name: mysql-tickets
     environment:
-      POSTGRES_DB: ticketflow_tickets
-      POSTGRES_USER: ticketflow
-      POSTGRES_PASSWORD: ticketflow
-    ports:
-      - "5436:5432"
+      MYSQL_DATABASE: ticket_db
+      MYSQL_USER: ${DB_USER:-ticketflow}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-ticketflow}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     volumes:
-      - pgdata-tickets:/var/lib/postgresql/data
+      - mysqldata-tickets:/var/lib/mysql
     networks:
       - ticketflow-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow_tickets"]
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" --password=\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
 
   postgres-notifications:
     image: postgres:16-alpine
@@ -239,9 +239,10 @@ services:
     ports:
       - "8081:8081"
     environment:
-      DB_HOST: postgres-customers
-      DB_PORT: 5432
-      DB_NAME: ticketflow_customers
+      SPRING_PROFILES_ACTIVE: mysql
+      DB_HOST: mysql-customers
+      DB_PORT: 3306
+      DB_NAME: customer_db
       DB_USER: ${DB_USER:-ticketflow}
       DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
       EUREKA_URL: http://discovery-server:8761/eureka/
@@ -251,7 +252,7 @@ services:
       JWT_ACCEPTED_ISSUERS: ${JWT_ACCEPTED_ISSUERS:-http://localhost:8190/realms/ticketflow,http://keycloak:8080/realms/ticketflow}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-ticketflow-app}
     depends_on:
-      postgres-customers:
+      mysql-customers:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
@@ -294,12 +295,16 @@ services:
     ports:
       - "8084:8084"
     environment:
-      DB_HOST: postgres-bookings
-      DB_USER: ticketflow
-      DB_PASSWORD: ticketflow
+      SPRING_PROFILES_ACTIVE: mysql
+      DB_HOST: mysql-bookings
+      DB_PORT: 3306
+      DB_NAME: booking_db
+      DB_USER: ${DB_USER:-ticketflow}
+      DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       EUREKA_URL: http://discovery-server:8761/eureka/
     depends_on:
-      postgres-bookings:
+      mysql-bookings:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
@@ -314,9 +319,10 @@ services:
     ports:
       - "8085:8085"
     environment:
-      DB_HOST: postgres-payments
-      DB_PORT: 5432
-      DB_NAME: ticketflow_payments
+      SPRING_PROFILES_ACTIVE: mysql
+      DB_HOST: mysql-payments
+      DB_PORT: 3306
+      DB_NAME: payment_db
       DB_USER: ${DB_USER:-ticketflow}
       DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
       EUREKA_URL: http://discovery-server:8761/eureka/
@@ -338,7 +344,7 @@ services:
       retries: 5
       start_period: 45s
     depends_on:
-      postgres-payments:
+      mysql-payments:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
@@ -357,9 +363,10 @@ services:
     ports:
       - "8086:8086"
     environment:
-      DB_HOST: postgres-tickets
-      DB_PORT: 5432
-      DB_NAME: ticketflow_tickets
+      SPRING_PROFILES_ACTIVE: mysql
+      DB_HOST: mysql-tickets
+      DB_PORT: 3306
+      DB_NAME: ticket_db
       DB_USER: ${DB_USER:-ticketflow}
       DB_PASSWORD: ${DB_PASSWORD:-ticketflow}
       EUREKA_URL: http://discovery-server:8761/eureka/
@@ -371,7 +378,7 @@ services:
       JWT_ACCEPTED_ISSUERS: ${JWT_ACCEPTED_ISSUERS:-http://localhost:8190/realms/ticketflow,http://keycloak:8080/realms/ticketflow}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-ticketflow-app}
     depends_on:
-      postgres-tickets:
+      mysql-tickets:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
@@ -429,11 +436,17 @@ volumes:
   keycloak-data:
   pgdata-keycloak:
   pgdata-customers:
+  mysqldata-customers:
+  mysqldata-customers-flyway:
   pgdata-events:
   mysqldata-events:
   pgdata-bookings:
+  mysqldata-bookings:
   pgdata-payments:
+  mysqldata-payments:
+  mysqldata-payments-flyway:
   pgdata-tickets:
+  mysqldata-tickets:
   pgdata-notifications:
 
 # ── Réseau ─────────────────────────────────────────────────────────────────
