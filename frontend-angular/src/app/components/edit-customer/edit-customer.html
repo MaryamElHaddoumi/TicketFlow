@@ -1,14 +1,14 @@
-<div class="container">
+<div class="customer-form">
 
-  <div class="form-card">
+  <div class="panel form-card">
 
-    <div class="header">
+    <div class="page-heading">
       <h1>Modifier un client</h1>
       <p>Mettre à jour les informations du client</p>
     </div>
 
     @if (errorMessage()) {
-      <div class="error-message">
+      <div class="notice error">
         {{ errorMessage() }}
       </div>
     }
@@ -19,7 +19,7 @@
         <p>Chargement des informations...</p>
       }
 
-      <button class="cancel-btn" routerLink="/customers">
+      <button class="btn secondary" routerLink="/customers">
         Retour
       </button>
 
@@ -29,7 +29,7 @@
         #customerForm="ngForm"
         (ngSubmit)="updateCustomer()">
 
-        <div class="form-group">
+        <div class="field">
 
           <label>Prénom</label>
 
@@ -42,7 +42,7 @@
 
         </div>
 
-        <div class="form-group">
+        <div class="field">
 
           <label>Nom</label>
 
@@ -55,7 +55,7 @@
 
         </div>
 
-        <div class="form-group">
+        <div class="field">
 
           <label>Email</label>
 
@@ -69,7 +69,7 @@
 
         </div>
 
-        <div class="form-group">
+        <div class="field">
 
           <label>Téléphone</label>
 
@@ -82,18 +82,18 @@
 
         </div>
 
-        <div class="buttons">
+        <div class="actions">
 
           <button
             type="button"
-            class="cancel-btn"
+            class="btn secondary"
             routerLink="/customers">
             Annuler
           </button>
 
           <button
             type="submit"
-            class="save-btn"
+            class="btn primary"
             [disabled]="customerForm.invalid || saving()">
 
             {{ saving() ? 'Modification...' : 'Enregistrer les modifications' }}

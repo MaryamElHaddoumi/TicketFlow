@@ -1,14 +1,14 @@
-<div class="container">
+<div class="customer-form">
 
-  <div class="form-card">
+  <div class="panel form-card">
 
-    <div class="header">
+    <div class="page-heading">
       <h1>Ajouter un client</h1>
       <p>Enregistrer un nouveau client dans TicketFlow</p>
     </div>
 
     @if (errorMessage()) {
-      <div class="error-message">
+      <div class="notice error">
         {{ errorMessage() }}
       </div>
     }
@@ -17,7 +17,7 @@
       #customerForm="ngForm"
       (ngSubmit)="saveCustomer()">
 
-      <div class="form-group">
+      <div class="field">
 
         <label>Prénom</label>
 
@@ -31,7 +31,7 @@
 
       </div>
 
-      <div class="form-group">
+      <div class="field">
 
         <label>Nom</label>
 
@@ -45,7 +45,7 @@
 
       </div>
 
-      <div class="form-group">
+      <div class="field">
 
         <label>Email</label>
 
@@ -60,7 +60,7 @@
 
       </div>
 
-      <div class="form-group">
+      <div class="field">
 
         <label>Téléphone</label>
 
@@ -74,18 +74,18 @@
 
       </div>
 
-      <div class="buttons">
+      <div class="actions">
 
         <button
           type="button"
-          class="cancel-btn"
+          class="btn secondary"
           routerLink="/customers">
           Annuler
         </button>
 
         <button
           type="submit"
-          class="save-btn"
+          class="btn primary"
           [disabled]="customerForm.invalid || saving()">
 
           {{ saving() ? 'Enregistrement...' : 'Ajouter le client' }}

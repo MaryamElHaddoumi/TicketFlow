@@ -1,0 +1,137 @@
+@if (view === 'home') {
+  <section class="hero">
+    <div class="wrap hero-content">
+      <h1>Vivez la musique<br>marocaine <em>en live.</em></h1>
+      <p>Vos artistes préférés. Vos concerts. Vos émotions.</p>
+      <a class="btn primary hero-btn" routerLink="/events">Explorer les concerts <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+  <section class="wrap genres-section">
+    <div class="section-heading"><div><h2>Explorez par genre musical</h2></div></div>
+    <div class="genres-grid">
+      @for(g of genres;track g.key){
+        <a class="genre-card" [attr.data-genre]="g.key" routerLink="/events" [queryParams]="{genre:g.key}">
+          <span class="genre-picture" aria-hidden="true">
+            @if(artistForGenre(g.key); as a){@if(a.image; as photo){<img class="artist-photo" [src]="photo" [style.object-position]="a.position || 'center'" alt="" loading="lazy">}}
+          </span>
+          <span class="genre-content"><strong>{{g.label}}</strong><span class="genre-arrow" aria-hidden="true">↗</span></span>
+        </a>
+      }
+    </div>
+  </section>
+  <section class="wrap artists-section">
+    <div class="section-heading"><h2>Les artistes du Maroc et du Maghreb</h2><a class="text-link" routerLink="/events">Voir les concerts →</a></div>
+    <div class="artists-grid">
+      @for(a of artists;track a.id){
+        <a class="artist-card" routerLink="/events" [queryParams]="{q:a.name}">
+          <span class="artist-avatar">
+            @if(a.image;as photo){<img class="artist-photo" [src]="photo" [style.object-position]="a.position||'center'" [style.object-fit]="a.id === 'el-besta' ? 'contain' : 'cover'" [alt]="'Photo de '+a.name" loading="lazy">}
+            @else{<span class="artist-initial">{{a.name.slice(0,1)}}</span>}
+          </span>
+          <span><strong>{{a.name}}</strong><small>{{a.label}}</small></span><span class="genre-arrow" aria-hidden="true">↗</span>
+        </a>
+      }
+    </div>
+    <details class="photo-note"><summary>Crédits des photographies</summary>
+      <p>Photographies d’archives ; elles n’illustrent pas les concerts fictifs précisément. Mise à l’échelle et recadrage d’affichage.</p>
+      @for(a of artists;track a.id){@if(a.source){<p>{{a.name}} — {{a.author}} · <a [href]="a.source" target="_blank" rel="noopener noreferrer">Source</a> · @if(a.licenseUrl;as licenseUrl){<a [href]="licenseUrl" target="_blank" rel="noopener noreferrer">{{a.license}}</a>}@else{<span>{{a.license}}</span>}.</p>}@else if(a.photoProvided){<p>{{a.name}} — photo fournie pour cette démonstration (source et droits non vérifiés).</p>}}
+    </details>
+  </section>
+  <div class="wrap home-search">
+    <label><span aria-hidden="true">⌕</span><input aria-label="Rechercher un concert" placeholder="Artiste, concert, festival…" [ngModel]="search()" (ngModelChange)="search.set($event)"></label>
+    <label><span aria-hidden="true">⌖</span><select aria-label="Ville" [ngModel]="city()" (ngModelChange)="city.set($event)"><option value="">Toutes les villes</option>@for(c of cities();track c){<option [value]="c">{{c}}</option>}</select></label>
+    <label class="home-genre"><select aria-label="Genre musical" [ngModel]="genre()" (ngModelChange)="genre.set($event)"><option value="">Tous les genres</option>@for(g of genres;track g.key){<option [value]="g.key">{{g.label}}</option>}<option value="other">Genre non précisé</option></select></label>
+    <a class="btn primary" routerLink="/events" [queryParams]="{q:search(),ville:city(),genre:genre()}">Rechercher →</a>
+  </div>
+}
+@if (view === 'events') {
+  <section class="catalogue-banner"><div class="wrap"><a routerLink="/" class="catalogue-back">← Accueil</a><h1>Trouvez votre prochain concert.</h1><p>Filtrez le catalogue par artiste, ville ou univers musical.</p></div></section>
+}
+@if (view === 'home' || view === 'events') {
+  <section class="wrap catalogue" [class.home-catalogue]="view==='home'">
+    <div class="section-heading"><div><h2>{{view==='home'?'Concerts à découvrir':'Le catalogue'}}</h2><p class="muted">{{view==='home'?'Réservez vos places pour votre prochaine sortie.':(busy()?'Chargement du catalogue…':error()?'Catalogue indisponible':filtered().length+' événement(s) correspondant à votre recherche')}}</p></div>@if(view==='home'){<a class="text-link" routerLink="/events">Tous les concerts →</a>}</div>
+    @if(view==='events'){
+      <div class="toolbar panel music-filters">
+        <label class="field">Recherche<input placeholder="Nom, artiste ou lieu…" [ngModel]="search()" (ngModelChange)="search.set($event)"></label>
+        <label class="field">Ville / lieu<select [ngModel]="city()" (ngModelChange)="city.set($event)"><option value="">Tous les lieux</option>@for(c of cities();track c){<option [value]="c">{{c}}</option>}</select></label>
+        <label class="field">Genre musical<select [ngModel]="genre()" (ngModelChange)="genre.set($event)"><option value="">Tous les genres</option>@for(g of genres;track g.key){<option [value]="g.key">{{g.label}}</option>}<option value="other">Genre non précisé</option></select></label>
+        <label class="field">Trier par<select [ngModel]="sort()" (ngModelChange)="sort.set($event)"><option value="date">Date</option><option value="price">Prix croissant</option></select></label>
+        <button class="btn secondary" (click)="resetFilters()">Réinitialiser</button>
+      </div>
+    }
+    @if(busy()){<div class="empty">Chargement des concerts…</div>}
+    @else if(error()){<div class="notice error">{{error()}} <button class="btn secondary small" (click)="load()">Réessayer</button></div>}
+    @else if(!filtered().length){<div class="empty music-empty"><h3>Aucun événement trouvé</h3><p>Essayez une autre recherche ou consultez le catalogue complet.</p>@if(view==='events'){<button class="btn secondary" (click)="resetFilters()">Effacer les filtres</button>}@else{<a class="btn secondary" routerLink="/events">Voir le catalogue</a>}</div>}
+    @else{
+      <div class="event-grid">
+        @for(e of (view==='home'?filtered().slice(0,12):filtered());track e['id']){
+          <a class="event-card" [routerLink]="['/events',e['id']]">
+            <div class="event-art music-art" [attr.data-genre]="genreOf(e)">
+              <span class="genre-picture" aria-hidden="true">@if(artistForEvent(e);as a){@if(a.image;as photo){<img class="artist-photo" [src]="photo" [style.object-position]="a.position || 'center'" alt="" loading="lazy">}@else{<span class="artist-monogram">{{a.name}}</span>}}</span><span class="date-chip"><b>{{e['eventDate']|date:'dd'}}</b>{{e['eventDate']|date:'MMM'}}</span><span class="art-bottom">{{genreLabel(e)}} @if(demoEvent(e)){ · Démo }</span>
+            </div>
+            <div class="event-body"><div class="event-meta"><span>⌖ {{e['location']}}</span><span>{{e['availableTickets']}} places</span></div><h3>{{e['name']}}</h3><p>{{e['description'] || 'Consultez le détail de cet événement.'}}</p><div class="event-footer"><div><small>À partir de</small><b>{{e['price']|number:'1.0-2'}} MAD</b></div><span class="round-arrow" aria-hidden="true">↗</span></div></div>
+          </a>
+        }
+      </div>
+      <details class="photo-note"><summary>Photos et événements de démonstration</summary><p>Les concerts signalés « Démo » sont fictifs : dates, tarifs et participation des artistes non confirmés. Photos d’archives et visuels d’ambiance ; recadrage d’affichage.</p>@for(a of artists;track a.id){@if(a.source){<p>{{a.name}} — {{a.author}} · <a [href]="a.source" target="_blank" rel="noopener noreferrer">Source</a> · @if(a.licenseUrl;as licenseUrl){<a [href]="licenseUrl" target="_blank" rel="noopener noreferrer">{{a.license}}</a>}@else{<span>{{a.license}}</span>}.</p>}@else if(a.photoProvided){<p>{{a.name}} — photo fournie pour cette démonstration (source et droits non vérifiés).</p>}}</details>
+    }
+  </section>
+  @if(view==='home'){
+    <section class="wrap music-cta"><div><h2>La prochaine scène vous attend.</h2><p>Choisissez votre concert et retrouvez vos billets dans votre espace personnel.</p></div><a routerLink="/events" class="btn primary">Explorer les concerts ↗</a></section>
+  }
+} @else if(view==='login'){
+  <section class="wrap narrow login-panel panel"><div class="login-mark">TF</div><h1>Bienvenue sur TicketFlow</h1><p class="muted">Connectez-vous avec votre compte pour retrouver vos réservations et vos billets.</p>@if(auth.error()){<div class="notice error">{{auth.error()}}</div>}@if(auth.authenticated()){<p>Votre compte est connecté. Un rôle administrateur est nécessaire pour l’espace de gestion.</p><a class="btn secondary" routerLink="/">Retour à l’accueil</a>}@else{<button class="btn primary" (click)="auth.login()">Se connecter avec Keycloak →</button>}<a routerLink="/events" class="text-link">Voir les concerts</a></section>
+} @else if(view==='detail'){
+  <section class="wrap standard">
+    <a class="text-link" routerLink="/events">← Tous les concerts</a>
+    @if(error()){<div class="notice error">{{error()}}</div>}
+    @if(busy()){<div class="empty">Chargement…</div>}
+    @if(record();as e){
+      <div class="detail-grid"><article class="panel detail-main"><div class="event-art detail-art music-art" [attr.data-genre]="genreOf(e)"><span class="genre-picture" aria-hidden="true">@if(artistForEvent(e);as a){@if(a.image;as photo){<img class="artist-photo" [src]="photo" [style.object-position]="a.position || 'center'" alt="">}@else{<span class="artist-monogram">{{a.name}}</span>}}</span><span class="art-bottom">{{genreLabel(e)}} · {{e['location']}}</span></div><p class="photo-note detail-note">@if(artistForEvent(e);as a){@if(a.source){Photo d’archives : {{a.author}} · <a [href]="a.source" target="_blank" rel="noopener noreferrer">Source</a> · @if(a.licenseUrl;as licenseUrl){<a [href]="licenseUrl" target="_blank" rel="noopener noreferrer">{{a.license}}</a>}@else{<span>{{a.license}}</span>} (recadrage d’affichage).}@else if(a.photoProvided){Photo fournie pour cette démonstration ; source et droits non vérifiés.}@else{Portrait non disponible.}}@else{Visuel d’ambiance illustratif.}</p>@if(demoEvent(e)){<div class="demo-note">Concert fictif de démonstration — aucune participation confirmée. Achat simulé uniquement.</div>}<span class="pill good">{{e['status']}}</span><h1>{{e['name']}}</h1><p class="muted">◷ {{e['eventDate']|date:'dd/MM/yyyy à HH:mm'}} · ⌖ {{e['location']}}</p><h3>À propos de l’événement</h3><p>{{e['description']||'Informations à venir.'}}</p></article><aside class="panel booking-box"><p class="muted">Prix par billet</p><h2>{{e['price']|number:'1.0-2'}} MAD</h2><p>{{e['availableTickets']}} places disponibles</p><label class="field">Nombre de places<input type="number" min="1" [max]="e['availableTickets']" [ngModel]="quantity" (ngModelChange)="setQuantity($event)"></label><div class="total"><span>Total</span><b>{{e['price']*quantity|number:'1.0-2'}} MAD</b></div><button class="btn primary" [disabled]="saving() || e['availableTickets']<1" (click)="reserve()">{{saving()?'Réservation…':auth.authenticated()?'Réserver mes places':'Se connecter pour réserver'}}</button></aside></div>
+    }
+  </section>
+} @else if(view==='dashboard'){
+  <div class="page-heading"><div><h1>Vue d’ensemble</h1><p>Pilotez votre plateforme TicketFlow.</p></div><button class="btn secondary" (click)="load()" [disabled]="busy()">Actualiser ↻</button></div>
+  @if(error()){<div class="notice error">{{error()}}</div>}
+  @if(busy()){<div class="empty">Chargement des indicateurs…</div>}
+  <section class="stats-grid">
+    @for(s of stats();track s.label){<a class="panel stat" [routerLink]="s.url"><div class="stat-top"><span class="stat-icon">{{s.icon}}</span><span>↗</span></div><p>{{s.label}}</p><strong>{{s.count===null?'—':s.count}}</strong><small>Voir la liste</small></a>}
+  </section>
+  <section class="chart-grid">
+    <article class="panel"><h3>Statuts des réservations</h3><p class="muted">Répartition des réservations enregistrées</p>
+    @for(item of bookingBreakdown();track item.label){<div class="metric"><div><span>{{item.label}}</span><b>{{item.count}}</b></div><div class="bar"><span [style.width.%]="item.pct"></span></div></div>} @empty {<p class="muted chart-empty">Aucune donnée disponible.</p>}</article>
+    <article class="panel"><h3>Statuts des paiements</h3><p class="muted">Répartition des transactions enregistrées</p>
+    @for(item of paymentBreakdown();track item.label){<div class="metric"><div><span>{{item.label}}</span><b>{{item.count}}</b></div><div class="bar teal"><span [style.width.%]="item.pct"></span></div></div>} @empty {<p class="muted chart-empty">Aucune donnée disponible.</p>}</article>
+  </section>
+  <section class="panel dashboard-bottom"><div><h2>Gérez votre billetterie</h2><p class="muted">Créez vos événements, consultez les réservations et suivez les paiements enregistrés.</p></div><a routerLink="/admin/events" class="btn primary">Gérer les événements →</a></section>
+} @else {
+  <section [class.wrap]="!isAdmin" [class.standard]="!isAdmin">
+    <div class="page-heading"><div><h1>{{title}}</h1><p>{{isAdmin?'Gestion et suivi des données de la plateforme.':'Retrouvez les informations de votre compte.'}}</p></div><div class="actions">@if(view==='bookings'){<a class="btn secondary" routerLink="/payments">Mes paiements</a>}<button class="btn secondary" (click)="load()" [disabled]="busy()">Actualiser ↻</button>@if(view==='admin-events'){<button class="btn secondary" [disabled]="saving() || busy()" (click)="importDemoConcerts()">{{saving()?'Traitement…':'Importer '+demoConcertCount+' concerts démo'}}</button><button class="btn primary" [disabled]="saving()" (click)="startEvent()">+ Nouvel événement</button>}</div></div>
+    @if(error()){<div class="notice error">{{error()}}</div>}
+    @if(success()){<div class="notice success">{{success()}}</div>}
+    @if(showEventForm()){
+      <form class="panel form-event" #f="ngForm" (ngSubmit)="saveEvent()"><h2>{{eventId?'Modifier l’événement':'Créer un événement'}}</h2><div class="fields"><label class="field">Nom<input required name="name" [(ngModel)]="eventForm.name"></label><label class="field">Lieu<input required name="location" [(ngModel)]="eventForm.location"></label><label class="field">Date et heure<input name="eventDate" required type="datetime-local" [(ngModel)]="eventForm.eventDate"></label><label class="field">Prix (MAD)<input name="price" required type="number" min="0" step=".01" [(ngModel)]="eventForm.price"></label><label class="field">Nombre de places<input name="totalTickets" required type="number" min="1" [(ngModel)]="eventForm.totalTickets"></label><label class="field wide">Description<textarea name="description" rows="3" [(ngModel)]="eventForm.description"></textarea></label></div><div class="actions"><button type="button" class="btn secondary" (click)="showEventForm.set(false)">Annuler</button><button class="btn primary" [disabled]="f.invalid || saving()" type="submit">Enregistrer</button></div></form>
+    }
+    @if(busy()){<div class="empty">Chargement…</div>}
+    @else if(view==='profile'){
+      @if(record();as p){<div class="panel profile-panel"><div class="profile-avatar">{{(p['firstName']||'U').slice(0,1)}}</div><h2>{{p['firstName']}} {{p['lastName']}}</h2><span class="pill" [class]="statusClass(p['status'])">{{p['status']}}</span><dl><dt>Email</dt><dd>{{p['email']}}</dd><dt>Téléphone</dt><dd>{{p['phone']||'Non renseigné'}}</dd><dt>Identifiant client</dt><dd>{{p['id']}}</dd></dl></div>}
+    } @else if(!rows().length && !error()){<div class="empty">Aucune donnée disponible pour le moment.</div>}
+    @else if(view==='tickets'){
+      <div class="ticket-grid">@for(t of rows();track t['id']){<article class="ticket"><div class="ticket-top"><b>Ticket<span>Flow</span></b><span class="pill" [class]="statusClass(t['status'])">{{t['status']}}</span></div><h2>Billet #{{t['id']}}</h2><p>Événement #{{t['eventId']}} · réservation #{{t['bookingId']}}</p><div class="ticket-code"><small>Code du billet</small><strong>{{t['ticketCode']}}</strong></div></article>}</div>
+    } @else if(view==='notifications'){
+      <div class="notifications">@for(n of rows();track n['id']){<article class="panel"><div class="notif-icon">♧</div><div><h3>{{n['subject']}}</h3><p>{{n['body']}}</p><small class="muted">{{n['createdAt']|date:'dd/MM/yyyy HH:mm'}}</small></div><span class="pill" [class]="statusClass(n['status'])">{{n['status']}}</span></article>}</div>
+    } @else if(columns.length && rows().length){
+      <div class="panel"><div class="toolbar"><h3>{{filtered().length}} résultat(s)</h3><input aria-label="Rechercher dans la liste" placeholder="Rechercher…" [ngModel]="search()" (ngModelChange)="search.set($event)"></div><div class="table-scroll"><table><thead><tr>@for(c of columns;track c.key){<th>{{c.label}}</th>}<th>Actions</th></tr></thead><tbody>
+        @for(row of filtered();track row['id']){<tr>@for(c of columns;track c.key){<td>@if(c.key==='status'){<span class="pill" [class]="statusClass(row[c.key])">{{row[c.key]}}</span>}@else if(c.key==='eventDate'){ {{row[c.key]|date:'dd/MM/yyyy HH:mm'}} }@else{ {{row[c.key]??'—'}} }</td>}<td><div class="actions">
+          @if(view==='admin-events' && row['status']!=='CLOSED'){<button class="btn secondary small" (click)="startEvent(row)">Modifier</button>@if(row['status']==='DRAFT'){<button class="btn primary small" [disabled]="saving()" (click)="action('PATCH','/api/events/'+row['id']+'/publish',null,'Publier cet événement ?')">Publier</button>}@if(row['status']==='PUBLISHED'){<button class="btn secondary small" [disabled]="saving()" (click)="action('PATCH','/api/events/'+row['id']+'/close',null,'Clôturer cet événement ?')">Clôturer</button>}}
+          @if((view==='bookings'||view==='admin-bookings') && row['status']==='PENDING_PAYMENT'){<button class="btn primary small" [disabled]="saving()" (click)="action('PATCH','/api/bookings/'+row['id']+'/pay?paymentMethod=SIMULATED',null,'Initier le paiement simulé ?')">Payer</button><button class="btn secondary small" [disabled]="saving()" (click)="action('PATCH','/api/bookings/'+row['id']+'/cancel',null,'Annuler cette réservation ?')">Annuler</button>}
+          @if((view==='payments'||view==='admin-payments') && row['status']==='PENDING'){<button class="btn primary small" [disabled]="saving()" (click)="action('POST','/api/payments/'+row['id']+'/simulate',{result:'SUCCESS'},'Simuler un paiement réussi en environnement de test ?')">Simuler</button>}
+          @if(view==='admin-payments' && row['status']==='SUCCESS'){<button class="btn secondary small" [disabled]="saving()" (click)="action('POST','/api/payments/'+row['id']+'/refund',{reason:'Remboursement via administration'},'Rembourser ce paiement ?')">Rembourser</button>}
+          @if(view==='admin-tickets' && row['status']==='ISSUED'){<button class="btn secondary small" [disabled]="saving()" (click)="action('POST','/api/tickets/'+row['id']+'/use',null,'Valider l’utilisation du billet ?')">Valider</button>}
+          @if(view==='admin-notifications' && row['status']==='FAILED'){<button class="btn secondary small" [disabled]="saving()" (click)="action('POST','/api/notifications/'+row['id']+'/retry',null)">Réessayer</button>}
+        </div></td></tr>}
+      </tbody></table></div></div>
+      @if(view==='payments'){<p class="muted footnote">Paiements simulés : vérifiez le statut de la réservation dans « Mes réservations » après le résultat du paiement.</p>}
+    }
+  </section>
+}

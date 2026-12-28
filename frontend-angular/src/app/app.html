@@ -1,1 +1,45 @@
-<router-outlet></router-outlet>
+<div [class.admin-frame]="adminLayout()">
+@if (adminLayout()) {
+<aside class="sidebar" [class.open]="menuOpen()">
+      <a class="brand" routerLink="/"><span class="brand-mark">TF</span>Ticket<span>Flow</span></a>
+      <button class="mobile-toggle quiet side-close" (click)="menuOpen.set(false)">Fermer le menu ×</button>
+      <div class="side-heading">ADMINISTRATION</div>
+      <nav aria-label="Administration">
+        @for (link of adminLinks; track link.url) {
+          <a [routerLink]="link.url" routerLinkActive="active" [routerLinkActiveOptions]="{exact: link.url === '/admin'}"><span class="nav-icon" aria-hidden="true">{{link.icon}}</span>{{link.label}}</a>
+        }
+      </nav>
+      <div class="side-bottom"><a routerLink="/">← Retour à la billetterie</a><button class="quiet" (click)="auth.logout()">Se déconnecter</button></div>
+    </aside>
+}
+<div [class.admin-main]="adminLayout()">
+@if (adminLayout()) {
+<header class="admin-top"><button class="mobile-toggle quiet" aria-label="Afficher le menu" (click)="menuOpen.set(!menuOpen())">☰</button><span>TicketFlow / Administration</span><div class="account"><span class="avatar">{{auth.username().slice(0,1).toUpperCase() || 'A'}}</span><span>{{auth.username() || 'Admin'}}</span></div></header>
+} @else {
+<header class="site-header">
+    <div class="header-inner">
+      <a class="brand" routerLink="/"><span class="brand-mark">TF</span>Ticket<span>Flow</span></a>
+      <button class="mobile-toggle quiet" aria-label="Afficher le menu" (click)="menuOpen.set(!menuOpen())">☰</button>
+      <nav [class.open]="menuOpen()" aria-label="Navigation principale">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">Accueil</a>
+        <a routerLink="/events" routerLinkActive="active">Concerts</a>
+        @if (auth.authenticated()) {
+          <a routerLink="/my-bookings" routerLinkActive="active">Mes réservations</a>
+          <a routerLink="/my-tickets" routerLinkActive="active">Mes billets</a>
+          <a routerLink="/notifications" routerLinkActive="active">Notifications</a>
+        }
+        @if (auth.admin()) { <a routerLink="/admin" routerLinkActive="active">Administration</a> }
+      </nav>
+      <div class="header-actions">
+        @if (auth.authenticated()) { <a class="account" routerLink="/profile"><span class="avatar">{{auth.username().slice(0,1).toUpperCase() || 'U'}}</span><span>{{auth.username()}}</span></a><button class="quiet logout" (click)="auth.logout()">Déconnexion</button> }
+        @else { <button class="btn primary" (click)="auth.login()">Se connecter <span aria-hidden="true">↗</span></button> }
+      </div>
+    </div>
+  </header>
+}
+<main [class.admin-content]="adminLayout()"><router-outlet /></main>
+@if (!adminLayout()) {
+<footer class="site-footer"><div class="wrap footer-inner"><a class="brand" routerLink="/"><span class="brand-mark">TF</span>Ticket<span>Flow</span></a><span>Billetterie musicale marocaine</span><a routerLink="/events">Tous les concerts ↗</a></div></footer>
+}
+</div>
+</div>

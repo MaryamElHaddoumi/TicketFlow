@@ -16,6 +16,7 @@ export class CustomerList implements OnInit {
   private customerService = inject(CustomerService);
 
   customers = signal<Customer[]>([]);
+  loading = signal(true);
   searchTerm = '';
   successMessage = signal('');
   errorMessage = signal('');
@@ -25,12 +26,16 @@ export class CustomerList implements OnInit {
   }
 
   loadCustomers(): void {
+    this.loading.set(true);
+    this.errorMessage.set('');
     this.customerService.getCustomers().subscribe({
       next: (data) => {
         this.customers.set(data);
+        this.loading.set(false);
       },
-      error: () => {
-        this.errorMessage.set('Impossible de charger les clients.');
+      error: (err) => {
+        this.loading.set(false);
+        this.errorMessage.set(err.status === 401 ? 'Session expirée. Reconnectez-vous.' : err.status === 403 ? 'Accès réservé aux administrateurs.' : 'Impossible de charger les clients. Vérifiez le backend.');
       }
     });
   }
